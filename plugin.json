@@ -1,0 +1,18 @@
+{
+  "name": "brummie-researcher-lab",
+  "displayName": "Brummie Researcher Lab",
+  "version": "1.0.0",
+  "author": {
+    "name": "Illin Gani (The Brummie Researcher)",
+    "url": "https://illingani.co.uk"
+  },
+  "homepage": "https://illingani.co.uk",
+  "repository": "https://github.com/IllinGani/brummie-researcher-lab",
+  "description": "A multidisciplinary research lab inspired by illingani.co.uk — 9 specialist agents and methodological SOPs for public health, violence & inequalities research, quasi-experimental policy impact evaluation, qualitative/quantitative methods, systematic reviews, and Word-first academic writing.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Have the economist and statistician design a staggered Difference-in-Differences policy impact evaluation in Python and Stata",
+    "Ask the systematic reviewer to build a PRISMA search strategy and the administrator to set up our review tracker",
+    "Have the peer reviewer and academic editor critique my Word draft and format references in Vancouver style"
+  ]
+}

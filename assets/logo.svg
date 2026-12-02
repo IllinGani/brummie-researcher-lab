@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- Outer badge with ~10% margin for Antigravity plugin framing -->
+  <rect x="24" y="24" width="208" height="208" rx="44" fill="#12344D"/>
+  <rect x="32" y="32" width="192" height="192" rx="36" fill="none" stroke="#38BDF8" stroke-width="4" stroke-opacity="0.45"/>
+
+  <!-- Laboratory conical flask silhouette -->
+  <path d="M106 64 H150 M114 64 V104 L74 178 C69 187 75 196 86 196 H170 C181 196 187 187 182 178 L142 104 V64"
+        fill="none" stroke="#F8FAFC" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Liquid wave inside flask -->
+  <path d="M89 156 C106 148 122 164 139 156 C150 151 159 152 167 156 L177 176 C180 182 176 188 169 188 H87 C80 188 76 182 79 176 Z"
+        fill="#14B8A6"/>
+
+  <!-- Subtle data nodes / bubbles representing multidisciplinary agents -->
+  <circle cx="114" cy="134" r="6" fill="#FBBF24"/>
+  <circle cx="139" cy="124" r="5" fill="#38BDF8"/>
+  <circle cx="128" cy="172" r="5" fill="#F8FAFC" fill-opacity="0.85"/>
+  <circle cx="105" cy="174" r="4" fill="#F8FAFC" fill-opacity="0.7"/>
+  <circle cx="151" cy="173" r="4" fill="#FBBF24" fill-opacity="0.9"/>
+</svg>
