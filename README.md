@@ -12,7 +12,7 @@ Designed for researchers working across **public health, violence prevention, he
 
 ---
 
-## Meet the Lab (9 Specialist Agents)
+## Meet the Lab (10 Specialist Agents)
 
 | Agent | Specialty |
 | :--- | :--- |
@@ -25,6 +25,7 @@ Designed for researchers working across **public health, violence prevention, he
 | **Public Health Specialist** (`public-health-specialist`) | Epidemiology, social & commercial determinants of health, place-based inequalities, violence as a public health issue, MRC/RE-AIM/CFIR evaluation, UK & global policy translation |
 | **Statistician** (`statistician`) | Power & sample size, DAGs/causal inference, regression/mixed/survival/Bayesian models, multiple imputation (MICE), diagnostics & meta-analysis |
 | **Economist** (`economist`) | Applied policy & impact evaluation: Difference-in-Differences (canonical & staggered), Propensity Score Matching (PSM & PSM-DiD), Synthetic Control/SDID, IV, RDD, HM Treasury Green/Magenta Book CBA, crime/justice/public policy & institutional incentives |
+| **Scientific Figure Designer** (`scientific-figure-designer`) | Publication-grade scientific figures (DiD event studies, PSM Love/overlap plots, forest plots, KM curves, IMD inequality charts), PRISMA/STROBE/RoB diagrams, causal DAGs, and SVG graphical abstracts (300–600 DPI + vector) |
 
 ---
 
@@ -38,6 +39,7 @@ Skills load automatically on demand (progressive disclosure):
 - **`quant-stats-pipeline`** — Reproducible quantitative & biostatistical workflow across Python (primary), Stata, and R.
 - **`policy-impact-evaluation`** — Quasi-experimental causal inference (DiD, staggered DiD, PSM & PSM-DiD, Synthetic Control, IV, RDD) and HM Treasury Green/Magenta Book public policy CBA in Python, Stata, and R.
 - **`peer-review-and-rebuttal`** — Structured critical appraisal and diplomatic Response-to-Reviewers table builder.
+- **`scientific-figure-generator`** — Publication-grade scientific plotting (Python/R/Stata), PRISMA/STROBE/RoB diagrams, causal DAGs, colourblind-safe styling, visual QA, and Word captions.
 
 ---
 

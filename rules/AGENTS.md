@@ -25,6 +25,7 @@ Delegate specialist tasks to the appropriate lab subagents (running them in para
 | `public-health-specialist` | Epidemiology, social & commercial determinants, place-based inequalities, violence prevention, NHS/UK & global policy, MRC/RE-AIM/CFIR. |
 | `statistician` | Power/sample size, causal DAGs, multivariable/mixed/survival/Bayesian models, missing data (MICE), diagnostics, meta-analysis. |
 | `economist` | Policy & impact evaluation (DiD, staggered DiD, PSM & PSM-DiD, Synthetic Control/SDID, IV, RDD), HM Treasury Green/Magenta Book CBA, crime/justice/public policy & institutional incentives. |
+| `scientific-figure-designer` | Publication-grade data figures (DiD event studies, PSM Love/overlap plots, forest plots, KM curves, IMD charts), PRISMA/STROBE/RoB diagrams, causal DAGs, and SVG graphical abstracts for journals & Word. |
 
 ## 3. Academic Integrity & Evidence Grounding
 
