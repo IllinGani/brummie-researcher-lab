@@ -731,9 +731,10 @@ function renderInspector(agentMap: Map<string, LabAgent>): void {
 
 // Canvas interactions
 canvasEl.addEventListener('mousemove', (ev) => {
-  const hit = renderer.getAgentAtClientPoint(ev.clientX, ev.clientY);
+  const overCat = renderer.isCatAtClientPoint(ev.clientX, ev.clientY);
+  const hit = overCat ? null : renderer.getAgentAtClientPoint(ev.clientX, ev.clientY);
   hoveredAgentId = hit;
-  canvasEl.style.cursor = hit ? 'pointer' : 'default';
+  canvasEl.style.cursor = overCat || hit ? 'pointer' : 'default';
 });
 
 canvasEl.addEventListener('mouseleave', () => {
@@ -741,6 +742,11 @@ canvasEl.addEventListener('mouseleave', () => {
 });
 
 canvasEl.addEventListener('click', (ev) => {
+  if (renderer.isCatAtClientPoint(ev.clientX, ev.clientY)) {
+    const purr = renderer.petCat(performance.now());
+    showToast(`Lab cat: ${purr}`);
+    return;
+  }
   const hit = renderer.getAgentAtClientPoint(ev.clientX, ev.clientY);
   if (hit) {
     selectedAgentId = hit;

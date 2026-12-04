@@ -176,10 +176,45 @@ export interface RenderState {
   lightMode: boolean;
 }
 
+interface CatWaypoint {
+  x: number;
+  y: number;
+  neighbors: number[];
+}
+
+// Open hardwood corridor graph looping around the central rug & between all 3 wings
+const CAT_WAYPOINTS: CatWaypoint[] = [
+  { x: 132, y: 122, neighbors: [1, 3] }, // nw
+  { x: 256, y: 118, neighbors: [0, 2] }, // n
+  { x: 380, y: 122, neighbors: [1, 4] }, // ne
+  { x: 140, y: 166, neighbors: [0, 5, 8] }, // w
+  { x: 372, y: 166, neighbors: [2, 7, 9] }, // e
+  { x: 134, y: 206, neighbors: [3, 6] }, // sw
+  { x: 256, y: 206, neighbors: [5, 7, 8, 9] }, // s
+  { x: 378, y: 206, neighbors: [4, 6] }, // se
+  { x: 214, y: 184, neighbors: [3, 6] }, // rug-l
+  { x: 298, y: 184, neighbors: [4, 6] }, // rug-r
+];
+
+const CAT_PURRS = ['Purr~', 'Meow!', '*head bonk*', 'Mrrp!'];
+
 export class PixelLabRenderer {
   private ctx: CanvasRenderingContext2D;
   private offscreen: HTMLCanvasElement;
   private octx: CanvasRenderingContext2D;
+
+  // Animated ginger office cat state
+  private catX = 214;
+  private catY = 184;
+  private catFacing: 1 | -1 = 1;
+  private catMode: 'run' | 'sit' | 'zoom' = 'run';
+  private catCurrentWp = 8;
+  private catTargetWp = 6;
+  private catLastMs = 0;
+  private catPauseUntilMs = 0;
+  private catPetUntilMs = 0;
+  private catPetText = 'Purr~';
+  private catStride = 0;
 
   constructor(private canvas: HTMLCanvasElement) {
     const ctx = canvas.getContext('2d');
@@ -216,9 +251,248 @@ export class PixelLabRenderer {
     return bestId;
   }
 
+  isCatAtClientPoint(clientX: number, clientY: number): boolean {
+    const rect = this.canvas.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return false;
+    const vx = ((clientX - rect.left) / rect.width) * VIRTUAL_W;
+    const vy = ((clientY - rect.top) / rect.height) * VIRTUAL_H;
+    return Math.hypot(vx - this.catX, vy - (this.catY - 4)) < 15;
+  }
+
+  petCat(nowMs: number): string {
+    const msg = CAT_PURRS[Math.floor(Math.random() * CAT_PURRS.length)];
+    this.catPetText = msg;
+    this.catPetUntilMs = nowMs + 2200;
+    // Happy zoomie lap after being petted!
+    this.catMode = 'zoom';
+    this.catPauseUntilMs = 0;
+    const cur = CAT_WAYPOINTS[this.catTargetWp] || CAT_WAYPOINTS[0];
+    this.catTargetWp = cur.neighbors[Math.floor(Math.random() * cur.neighbors.length)];
+    return msg;
+  }
+
+  private updateOfficeCat(state: RenderState, nowMs: number): void {
+    if (this.catLastMs === 0) {
+      this.catLastMs = nowMs;
+      return;
+    }
+    const dt = Math.min(0.08, Math.max(0, (nowMs - this.catLastMs) / 1000));
+    this.catLastMs = nowMs;
+
+    if (this.catMode === 'sit') {
+      if (nowMs >= this.catPauseUntilMs) {
+        this.pickNextCatTarget(state);
+      }
+      return;
+    }
+
+    const target = CAT_WAYPOINTS[this.catTargetWp] || CAT_WAYPOINTS[0];
+    const dx = target.x - this.catX;
+    const dy = target.y - this.catY;
+    const dist = Math.hypot(dx, dy);
+    const speed = this.catMode === 'zoom' ? 76 : 44;
+
+    if (Math.abs(dx) > 1.2) {
+      this.catFacing = dx >= 0 ? 1 : -1;
+    }
+
+    if (dist <= speed * dt + 0.8) {
+      this.catX = target.x;
+      this.catY = target.y;
+      this.catCurrentWp = this.catTargetWp;
+      // Pause for a cute sit occasionally, unless mid-zoomies
+      if (this.catMode !== 'zoom' && Math.random() < 0.42) {
+        this.catMode = 'sit';
+        this.catPauseUntilMs = nowMs + 1800 + Math.random() * 1900;
+      } else {
+        this.pickNextCatTarget(state);
+      }
+    } else {
+      this.catX += (dx / dist) * speed * dt;
+      this.catY += (dy / dist) * speed * dt;
+      this.catStride += dt * (this.catMode === 'zoom' ? 15 : 9.5);
+    }
+  }
+
+  private pickNextCatTarget(state: RenderState): void {
+    const cur = CAT_WAYPOINTS[this.catCurrentWp] || CAT_WAYPOINTS[0];
+    const neighbors = cur.neighbors;
+
+    // If any specialist is working, occasionally bias toward their desk corridor to "supervise"
+    const workingStations: StationLayout[] = [];
+    for (const st of Object.values(STATIONS)) {
+      if (st.id === 'pi') continue;
+      const ag = state.agents.get(st.id);
+      if (ag?.status === 'working') workingStations.push(st);
+    }
+
+    let nextIdx = neighbors[Math.floor(Math.random() * neighbors.length)];
+    if (workingStations.length > 0 && Math.random() < 0.6) {
+      const focus = workingStations[Math.floor(Math.random() * workingStations.length)];
+      let bestDist = Infinity;
+      for (const idx of neighbors) {
+        const wp = CAT_WAYPOINTS[idx];
+        const d = Math.hypot(wp.x - focus.x, wp.y - focus.y);
+        if (d < bestDist) {
+          bestDist = d;
+          nextIdx = idx;
+        }
+      }
+    }
+
+    this.catTargetWp = nextIdx;
+    // Occasional playful zoomie sprint (~14% chance)
+    this.catMode = Math.random() < 0.14 ? 'zoom' : 'run';
+  }
+
+  private drawOfficeCat(g: CanvasRenderingContext2D, t: number, nowMs: number): void {
+    const cx = Math.round(this.catX);
+    const cy = Math.round(this.catY);
+    const dir = this.catFacing;
+    const isSitting = this.catMode === 'sit';
+    const isZooming = this.catMode === 'zoom';
+    const petActive = nowMs < this.catPetUntilMs;
+
+    // Helper that mirrors offsets horizontally based on facing direction
+    const p = (ox: number, oy: number, w: number, h: number, color: string) => {
+      const rx = dir === 1 ? cx + ox : cx - ox - w;
+      this.px(g, rx, cy + oy, w, h, color);
+    };
+
+    const ginger = '#F97316';
+    const gingerLight = '#FB923C';
+    const stripe = '#C2410C';
+    const cream = '#FEF3C7';
+    const sock = '#FFFBEB';
+    const pink = '#FDA4AF';
+    const eye = '#0F172A';
+    const collar = '#14B8A6';
+
+    // Happy bounce when petted, gentle stride bob when running
+    const petBounce = petActive ? -Math.round(Math.abs(Math.sin(t * 14)) * 3) : 0;
+    const runBob = isSitting ? 0 : Math.round(Math.sin(this.catStride * 2) * 0.7);
+    const by = petBounce + runBob;
+
+    // Ground shadow
+    g.fillStyle = 'rgba(0, 0, 0, 0.24)';
+    g.fillRect(cx - 6, cy + 1, 12, 3);
+
+    // Occasional cute blink
+    const blinking = Math.sin(t * 1.9) > 0.96;
+
+    if (isSitting) {
+      // Curled swishing tail behind/beside body
+      const tailWag = Math.round(Math.sin(t * 4.5));
+      p(-7, -2 + tailWag, 3, 2, ginger);
+      p(-8, -4 + tailWag, 2, 3, gingerLight);
+      p(-7, -5 + tailWag, 2, 1, cream);
+
+      // Seated plump ginger body
+      p(-4, -5 + by, 7, 6, ginger);
+      p(-3, -4 + by, 1, 3, stripe);
+      p(-1, -4 + by, 1, 3, stripe);
+      p(1, -3 + by, 3, 4, cream); // fluffy chest
+
+      // Tucked front paws with white socks
+      p(0, 0 + by, 2, 2, sock);
+      p(2, 0 + by, 2, 2, sock);
+
+      // Teal Brummie Lab collar + tiny gold bell
+      p(-1, -5 + by, 5, 1, collar);
+      p(2, -4 + by, 1, 1, '#FBBF24');
+
+      // Cute round head & pointed ears
+      p(-2, -10 + by, 7, 5, ginger);
+      p(-1, -10 + by, 5, 1, gingerLight);
+      p(-2, -12 + by, 2, 2, ginger);
+      p(-1, -11 + by, 1, 1, pink);
+      p(3, -12 + by, 2, 2, ginger);
+      p(3, -11 + by, 1, 1, pink);
+
+      // Tabby forehead mark, cream muzzle, eyes & pink nose
+      p(1, -10 + by, 1, 1, stripe);
+      p(1, -7 + by, 4, 2, cream);
+      p(4, -7 + by, 1, 1, pink);
+      if (blinking) {
+        p(0, -8 + by, 1, 1, stripe);
+        p(3, -8 + by, 1, 1, stripe);
+      } else {
+        p(0, -8 + by, 1, 1, eye);
+        p(3, -8 + by, 1, 1, eye);
+      }
+    } else {
+      // Animated waving upright tail
+      const tailWag = Math.round(Math.sin(t * (isZooming ? 16 : 9)));
+      p(-8, -6 + by, 2, 3, ginger);
+      p(-9 + tailWag, -9 + by, 2, 3, gingerLight);
+      p(-9 + tailWag, -10 + by, 2, 1, cream);
+
+      // Trotting tabby body
+      p(-6, -5 + by, 10, 4, ginger);
+      p(-5, -5 + by, 8, 1, gingerLight);
+      p(-4, -5 + by, 1, 2, stripe);
+      p(-1, -5 + by, 1, 2, stripe);
+      p(2, -5 + by, 1, 2, stripe);
+      p(-4, -2 + by, 7, 1, cream);
+
+      // Animated 4-frame trotting legs with white socks
+      const phase = Math.floor(this.catStride) % 4;
+      const backLegA = phase === 0 || phase === 3 ? 0 : -1;
+      const backLegB = phase === 1 || phase === 2 ? 0 : -1;
+      const frontLegA = phase === 1 || phase === 2 ? 0 : -1;
+      const frontLegB = phase === 0 || phase === 3 ? 0 : -1;
+
+      p(-6 + backLegA, -1 + by, 2, 2, ginger);
+      p(-6 + backLegA, 1 + by, 2, 1, sock);
+      p(-3 + backLegB, -1 + by, 2, 2, stripe);
+      p(-3 + backLegB, 1 + by, 2, 1, sock);
+      p(1 + frontLegA, -1 + by, 2, 2, ginger);
+      p(1 + frontLegA, 1 + by, 2, 1, sock);
+      p(3 + frontLegB, -1 + by, 2, 2, gingerLight);
+      p(3 + frontLegB, 1 + by, 2, 1, sock);
+
+      // Teal lab collar + gold tag
+      p(2, -5 + by, 2, 3, collar);
+      p(4, -3 + by, 1, 1, '#FBBF24');
+
+      // Cute forward-leaning head + pointed ears
+      p(3, -9 + by, 6, 5, ginger);
+      p(4, -9 + by, 4, 1, gingerLight);
+      p(3, -11 + by, 2, 2, ginger);
+      p(4, -10 + by, 1, 1, pink);
+      p(7, -11 + by, 2, 2, ginger);
+      p(7, -10 + by, 1, 1, pink);
+
+      // Cream cheeks, pink nose, bright dark eye
+      p(6, -6 + by, 3, 2, cream);
+      p(8, -6 + by, 1, 1, pink);
+      if (blinking) {
+        p(6, -7 + by, 1, 1, stripe);
+      } else {
+        p(6, -7 + by, 1, 1, eye);
+      }
+    }
+
+    // Floating pixel heart when petted!
+    if (petActive) {
+      const progress = 1 - (this.catPetUntilMs - nowMs) / 2200;
+      const hy = cy - 15 - Math.round(progress * 10);
+      const hx = cx - 2;
+      g.fillStyle = '#FB7185';
+      g.fillRect(hx, hy, 2, 2);
+      g.fillRect(hx + 3, hy, 2, 2);
+      g.fillRect(hx, hy + 1, 5, 2);
+      g.fillRect(hx + 1, hy + 3, 3, 1);
+      g.fillRect(hx + 2, hy + 4, 1, 1);
+    }
+  }
+
   render(state: RenderState, nowMs: number): void {
     const g = this.octx;
     const t = nowMs / 1000;
+
+    // Advance the office ginger cat smoothly
+    this.updateOfficeCat(state, nowMs);
 
     // 1. Room background & pixel tile floor
     this.drawRoom(g, t, state.lightMode);
@@ -235,9 +509,14 @@ export class PixelLabRenderer {
     // 4. Arrival ripples on the floor
     this.drawRipples(g, state.ripples, nowMs);
 
-    // 5. Sort stations back-to-front by Y so depth overlaps naturally
+    // 5. Sort stations AND the office ginger cat back-to-front by Y so depth overlaps naturally
     const orderedStations = Object.values(STATIONS).sort((a, b) => a.y - b.y);
+    let catDrawn = false;
     for (const st of orderedStations) {
+      if (!catDrawn && this.catY < st.y + 4) {
+        this.drawOfficeCat(g, t, nowMs);
+        catDrawn = true;
+      }
       const agent = state.agents.get(st.id);
       if (!agent) continue;
       this.drawStation(
@@ -248,6 +527,9 @@ export class PixelLabRenderer {
         state.selectedId === st.id,
         state.hoveredId === st.id,
       );
+    }
+    if (!catDrawn) {
+      this.drawOfficeCat(g, t, nowMs);
     }
 
     // 6. Flying animated pixel message packets & completion sparkle pops
@@ -1382,6 +1664,30 @@ export class PixelLabRenderer {
         ctx.fillStyle = '#0F172A';
         ctx.fillText(text, bx + 10, by + bh / 2 + 0.5);
       }
+    }
+
+    // 4. Cute crisp micro-bubble above the ginger office cat when petted
+    if (nowMs < this.catPetUntilMs) {
+      const catFont = Math.max(8.5, Math.min(11, Math.round(5.6 * scale)));
+      ctx.font = `700 ${catFont}px -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const label = this.catPetText;
+      const bw = Math.ceil(ctx.measureText(label).width + 14);
+      const bh = Math.max(15, Math.round(catFont + 7));
+      const bx = Math.max(6, Math.min(cssW - bw - 6, Math.round(this.catX * sx - bw / 2)));
+      const by = Math.max(6, Math.round((this.catY - 22) * sy - bh));
+
+      ctx.fillStyle = '#FFF7ED';
+      ctx.beginPath();
+      ctx.roundRect(bx, by, bw, bh, 999);
+      ctx.fill();
+      ctx.strokeStyle = '#F97316';
+      ctx.lineWidth = 1.25;
+      ctx.stroke();
+
+      ctx.fillStyle = '#9A3412';
+      ctx.fillText(label, bx + bw / 2, by + bh / 2 + 0.5);
     }
   }
 }
