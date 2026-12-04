@@ -44,7 +44,14 @@ Unless specified otherwise by the user or target journal:
 ## 4. Generating `.docx` Deliverables Programmatically
 
 When the user asks for an actual `.docx` file:
-- **Python (`python-docx`)**: Preferred for custom-styled academic manuscripts, Track Changes summary tables, and automated publication tables (Calibri/Times New Roman 11–12pt, 1.5 or double line spacing, 2.54 cm / 1-inch margins, three-line tables).
+- **Bundled instant converter (preferred for speed & house style)**: Run the zero-dependency script shipped with this skill rather than writing a fresh OOXML generator from scratch:
+  ```bash
+  python3 ~/.gemini/config/plugins/brummie-researcher-lab/skills/word-manuscript-prep/scripts/md_to_academic_docx.py \
+    draft.md output.docx --preset brief --subtitle "Operational Brief · Date" --check-no-emdash
+  ```
+  - Use `--preset brief` for compact 1–2 page policy/PPIE/operational briefs (Arial 9.5 pt, 1.5 cm margins, navy `#12344D` headings, teal `#14B8A6` masthead rule, three-line tables, dynamic `Page X of Y` footer).
+  - Use `--preset manuscript` for full journal manuscripts and PhD chapters (Calibri 11 pt, 1.5 spacing, 2.54 cm margins).
+- **Custom Python (`python-docx`)**: Use when complex embedded charts or journal-specific multi-section templates are required.
 - **Pandoc**: Useful for fast Markdown-to-Word conversion (`pandoc draft.md -o draft.docx --reference-doc=template.docx`).
 - **Stata (`putdocx`)**: Preferred when exporting regression or Table 1 outputs straight from a Stata `.do` pipeline.
-- Always verify the output file exists and opens cleanly before handing back.
+- Always verify the output file exists and opens cleanly (`zipfile.testzip()` / `textutil`) before handing back.

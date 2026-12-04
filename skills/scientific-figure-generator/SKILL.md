@@ -35,6 +35,7 @@ Apply these defaults unless the target journal specifies otherwise:
 - **Typography & Clean Axes**:
   - Sans-serif font (Arial / Helvetica / DejaVu Sans); axis titles 9–10 pt, tick labels 8–9 pt, bold multi-panel letters (`A`, `B`, `C`) at 11–12 pt top-left.
   - Remove top and right spines; keep gridlines light (`alpha=0.25`) or off; place legends cleanly without overlapping data or annotations.
+- **Bundled Python House-Style Module (preferred)**: Import `scripts/brummie_plot_theme.py` from this skill (`~/.gemini/config/plugins/brummie-researcher-lab/skills/scientific-figure-generator/scripts`) to call `apply_brummie_theme()`, `WIDTH_SINGLE`/`WIDTH_DOUBLE`, `OKABE_ITO`, `add_panel_label()`, `plot_event_study()`, `plot_love_balance()`, and `save_publication_figure(fig, "figures/fig1", dpi=300)` for consistent dual PNG + editable SVG export.
 
 ## 3. Core Lab Figure Checklists
 

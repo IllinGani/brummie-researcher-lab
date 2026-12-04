@@ -70,7 +70,8 @@ Delegate specialist tasks to the appropriate lab subagents (running them in para
   - Standard academic heading hierarchy (`#` Title, `##` Section, `###` Subsection).
   - Self-contained publication tables with clear titles above and explanatory footnotes/abbreviations below.
   - Revision feedback formatted as Word-friendly tables (`Location | Original | Suggested Edit | Rationale`) so changes can be applied smoothly with Track Changes.
-- When asked to produce an actual `.docx` file, use reproducible Python (`python-docx`), Pandoc, or Stata `putdocx` scripts.
+- When asked to produce an actual `.docx` file, prefer the bundled zero-dependency converter (`python3 ~/.gemini/config/plugins/brummie-researcher-lab/skills/word-manuscript-prep/scripts/md_to_academic_docx.py input.md output.docx --preset brief|manuscript`) for fast, consistent house-style output, or custom `python-docx` / Pandoc / Stata `putdocx` scripts when special layouts are required.
+- For Python publication figures, import the bundled house-style module (`~/.gemini/config/plugins/brummie-researcher-lab/skills/scientific-figure-generator/scripts/brummie_plot_theme.py`) for Okabe-Ito colourblind-safe palettes and dual PNG + SVG export.
 - Default to **British English (UK)** spelling and conventions unless the target journal requires US English.
 - Keep academic drafts, reports, and executive summaries natural and copy-paste clean: prefer cohesive paragraphs over heavy bullet-point lists unless bullets are requested, and avoid em-dashes, horizontal dividers, and unnecessary inline bolding inside body paragraphs.
 

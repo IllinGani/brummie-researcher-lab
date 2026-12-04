@@ -42,17 +42,20 @@ The plugin ships with a built-in 2D pixel-art animated lab visualiser powered by
 
 ---
 
-## Included Lab SOP Skills
+## Included Lab SOP Skills (10 Methodological Workflows)
 
 Skills load automatically on demand (progressive disclosure):
 
-- **`word-manuscript-prep`** — Word `.docx` manuscript formatting, publication tables, Track Changes revision tables, and Vancouver / APA / Harvard referencing.
+- **`word-manuscript-prep`** — Word `.docx` manuscript formatting, publication tables, Track Changes revision tables, Vancouver / APA / Harvard referencing, plus a bundled zero-dependency instant Markdown-to-Word converter (`scripts/md_to_academic_docx.py`).
+- **`scientific-figure-generator`** — Publication-grade scientific plotting (Python/R/Stata), PRISMA/STROBE/RoB diagrams, causal DAGs, colourblind-safe styling, visual QA, plus a bundled matplotlib house-style module (`scripts/brummie_plot_theme.py`).
+- **`ppie-pirit-protocol`** — End-to-end PPIE workflow using the PIRIT toolkit (Planning Tool & Tracking Tool), NIHR UK Standards for Public Involvement, trauma-informed safeguarding, NIHR Payment Guidance, and GRIPP2 reporting.
+- **`mixed-methods-triangulation`** — Quantitative + qualitative integration workflow covering Creswell & Plano Clark designs, Pillar Integration Process (PIP), convergence/complementarity/silence/dissonance matrices, Joint Display tables, and GRAMMS/MMAT reporting.
+- **`uk-grant-and-impact`** — UK grant, fellowship, and evaluation tender SOP tailored to **NIHR**, **UKRI** (R4RI narrative CVs), **Wellcome** (research environment & outputs plans), and **UK charities & trusts** (YEF, Health Foundation, Nuffield, JRF, GambleAware).
 - **`systematic-review-protocol`** — End-to-end PRISMA 2020 search, screening, extraction, risk-of-bias, and GRADE synthesis workflow.
 - **`qualitative-analysis-sop`** — Braun & Clarke Reflexive Thematic Analysis and Framework Analysis procedures with COREQ/SRQR compliance.
 - **`quant-stats-pipeline`** — Reproducible quantitative & biostatistical workflow across Python (primary), Stata, and R.
 - **`policy-impact-evaluation`** — Quasi-experimental causal inference (DiD, staggered DiD, PSM & PSM-DiD, Synthetic Control, IV, RDD) and HM Treasury Green/Magenta Book public policy CBA in Python, Stata, and R.
 - **`peer-review-and-rebuttal`** — Structured critical appraisal and diplomatic Response-to-Reviewers table builder.
-- **`scientific-figure-generator`** — Publication-grade scientific plotting (Python/R/Stata), PRISMA/STROBE/RoB diagrams, causal DAGs, colourblind-safe styling, visual QA, and Word captions.
 
 ---
 
@@ -93,5 +96,6 @@ Pair **Brummie Researcher Lab** with the official **Scientific Literature** plug
 - *"Have the economist and quantitative-statistician design a staggered Difference-in-Differences impact evaluation for a local authority intervention in Python and Stata."*
 - *"Have the public health & systematic reviewer draft a PubMed + Embase search strategy and ask the lab administrator to build our PRISMA screening tracker."*
 - *"Ask the qualitative researcher, quantitative-statistician, mixed methods researcher, and PPIE officer to triangulate findings and recommend real-world community engagement."*
+- *"Draft a Stage 1 NIHR Public Health Research (or Wellcome / UKRI / Youth Endowment Fund) grant outline with a Plain English Summary, PIRIT PPIE plan, MRC logic model, and mock funding panel critique."*
 - *"Ask the peer reviewer to critique my Chapter 1 draft like Reviewer #2, then have the academic editor produce a Word-ready revision table in Vancouver style."*
 - Use `/teamwork` in Antigravity to run multiple lab members collaboratively on a larger paper or thesis chapter.
