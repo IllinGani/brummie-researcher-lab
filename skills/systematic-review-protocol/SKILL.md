@@ -45,6 +45,6 @@ Produce an explicit **Eligibility Table** (`Domain | Inclusion Criteria | Exclus
 
 ## Step 5: Synthesis & Reporting
 
-- Quantitative pooling: coordinate with `statistician` for random-effects meta-analysis, heterogeneity ($I^2$, $\tau^2$, prediction intervals), sensitivity analyses, and publication bias checks.
+- Quantitative pooling: coordinate with `quantitative-statistician` for random-effects meta-analysis, heterogeneity ($I^2$, $\tau^2$, prediction intervals), sensitivity analyses, and publication bias checks.
 - Narrative synthesis: follow **SWiM** (Synthesis Without Meta-analysis) reporting items.
 - Rate certainty of evidence using **GRADE** (or **GRADE-CERQual** for qualitative evidence) and format Summary of Findings tables cleanly for **Microsoft Word (`.docx`)** using **Vancouver** citations by default.

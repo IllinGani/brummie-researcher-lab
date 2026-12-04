@@ -1,0 +1,38 @@
+{
+  "brummie-lab-activity-tracker": {
+    "enabled": true,
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "python3 ./hooks/track_lab_activity.py",
+        "timeout": 5
+      }
+    ],
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "python3 ./hooks/track_lab_activity.py",
+        "timeout": 5
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "invoke_subagent|send_message|manage_subagents|run_command|read_file|write_file|edit_file|search_web|run_workflow|.*open_lab",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ./hooks/track_lab_activity.py",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "python3 ./hooks/track_lab_activity.py",
+        "timeout": 5
+      }
+    ]
+  }
+}

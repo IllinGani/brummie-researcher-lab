@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "lab": {
+      "command": "python3",
+      "args": [
+        "${PLUGIN_ROOT}/server/lab_mcp_server.py",
+        "--data-dir",
+        "${PLUGIN_DATA}"
+      ]
+    }
+  }
+}

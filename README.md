@@ -12,20 +12,33 @@ Designed for researchers working across **public health, violence prevention, he
 
 ---
 
+## Live Pixel-Art Lab Visualiser
+
+The plugin ships with a built-in 2D pixel-art animated lab visualiser powered by Antigravity lifecycle hooks (`hooks.json`) and a zero-dependency Python 3 MCP App server (`mcp_config.json` + `server/lab_mcp_server.py`).
+
+- **Watch subagents collaborate live**: Each of the 10 specialists sits at their own themed pixel-art workstation around the central PI table (complete with a Birmingham skyline window, causal DAG whiteboard, and bubbling conical flask). When tasks are delegated or messages are exchanged, animated pixel envelopes fly between stations with speech bubbles, pulsing floor links, and a live Comms Feed. Supports both direct 1-level Brummie Lab delegations and deep multi-level `/teamwork` runs (rolling nested trees into one session and routing Teamwork roles to matching lab desks).
+- **Inspect any station and open reports in one click**: Click any desk or roster chip to view that specialist's current brief, active tools, and deliverables, or open the **Files** tab to launch Word (`.docx`) reports directly in Microsoft Word, open scripts/drafts/figures inside Antigravity's side pane, or reveal them in Finder.
+- **Built-in Demo and Session Replay**: Click **Demo** to preview a scripted multi-agent Birmingham violence-prevention policy evaluation, or click **Replay** to play back the real recorded handoffs and speech bubbles from any completed session step by step.
+- **Hybrid peer-to-peer handoffs**: Alongside PI synthesis, natural specialist pairs (`ppie-officer` ↔ `qualitative-researcher`, `ppie-officer` ↔ `quantitative-statistician`, `economist` ↔ `quantitative-statistician`, `mixed-methods-researcher` ↔ `quantitative-statistician`/`qualitative-researcher`, `ppie-officer` ↔ `mixed-methods-researcher`/`lab-administrator`, `peer-reviewer` → `academic-editor`, and `public-health-reviewer` ↔ `economist`) can perform bounded one-round peer cross-checks by passing file paths directly, cutting token overhead and preventing transcription drift.
+- **Manual and auto-open**: Open **Brummie Lab** anytime from Antigravity's side pane `+` menu or full-page from the left sidebar. During multi-agent sessions, the PI also calls `open_lab` automatically so you can watch handoffs in real time.
+- **Zero extra setup**: The MCP server uses only Python's standard library and the single-file UI bundle (`ui/dist/lab.html`) is pre-built in the repository. To customise the UI, edit files under `ui/src/` and run `npm install && npm run build` inside `ui/`.
+
+---
+
 ## Meet the Lab (10 Specialist Agents)
 
 | Agent | Specialty |
 | :--- | :--- |
-| **Lab Administrator** (`lab-administrator`) | Research project tracking, PhD/grant timelines, ethics & UK GDPR checklists, folder hygiene, meeting minutes, journal submission packs |
+| **Lab Administrator** (`lab-administrator`) | Research project tracking, PhD/grant timelines, ethics & UK GDPR checklists, PPIE logistics, folder hygiene, meeting minutes, journal submission packs |
+| **PPIE Officer** (`ppie-officer`) | Patient & Public Involvement and Engagement: real-world community/policy impact, co-production strategies, NIHR UK Standards, GRIPP2 reporting, trauma-informed engagement, plain-English lay summaries |
 | **Qualitative Researcher** (`qualitative-researcher`) | Reflexive Thematic Analysis (Braun & Clarke), Framework Analysis, topic guides, quote-grounded codebooks, reflexivity memos, COREQ/SRQR |
-| **Quantitative Researcher** (`quantitative-researcher`) | Observational & routine health/administrative data pipelines, data cleaning, Table 1, reproducible Python/Stata/R scripts, STROBE/RECORD/CONSORT |
-| **Systematic Reviewer** (`systematic-reviewer`) | PRISMA 2020, PROSPERO protocols, PICO/SPIDER search strings, screening, extraction, RoB 2 / ROBINS-I / NOS / CASP, GRADE |
+| **Mixed Methods Researcher** (`mixed-methods-researcher`) | Quantitative + qualitative triangulation (convergence, complementarity, silence, dissonance), joint displays, Pillar Integration Process, meta-inferences, GRAMMS/MMAT |
+| **Quantitative & Statistician** (`quantitative-statistician`) | Combined applied quantitative pipelines & biostatistics: routine EHR/cohort data cleaning, Table 1, SAPs, power/sample size, causal DAGs, regression/mixed/survival/Bayesian models, MICE, meta-analysis, diagnostics, STROBE/RECORD/CONSORT/TRIPOD in Python/Stata/R |
+| **Economist** (`economist`) | Applied policy & impact evaluation: Difference-in-Differences (canonical & staggered), Propensity Score Matching (PSM & PSM-DiD), Synthetic Control/SDID, IV, RDD, HM Treasury Green/Magenta Book CBA, crime/justice/public policy & institutional incentives |
+| **Public Health & Systematic Reviewer** (`public-health-reviewer`) | Combined epidemiology, social & commercial determinants, place-based inequalities (IMD/CORE20PLUS5), violence prevention, MRC/RE-AIM/CFIR, PRISMA 2020/PROSPERO protocols, Boolean/MeSH search strategies, RoB 2/ROBINS-I/E/NOS/CASP, GRADE & UK/global policy translation |
+| **Scientific Figure Designer** (`scientific-figure-designer`) | Publication-grade scientific figures (DiD event studies, PSM Love/overlap plots, forest plots, KM curves, IMD inequality charts), PRISMA/STROBE/RoB diagrams, causal DAGs, visual joint displays, and SVG graphical abstracts (300–600 DPI + vector) |
 | **Academic Editor** (`academic-editor`) | Academic prose polishing, public-facing translation, UK/US English consistency, Word `.docx` formatting, Vancouver (default) / APA / Harvard citations, cover letters |
 | **Peer Reviewer** (`peer-reviewer`) | Constructive "Reviewer #2" critique, bias/identification/validity audits, reporting checklist checks, point-by-point rebuttal tables |
-| **Public Health Specialist** (`public-health-specialist`) | Epidemiology, social & commercial determinants of health, place-based inequalities, violence as a public health issue, MRC/RE-AIM/CFIR evaluation, UK & global policy translation |
-| **Statistician** (`statistician`) | Power & sample size, DAGs/causal inference, regression/mixed/survival/Bayesian models, multiple imputation (MICE), diagnostics & meta-analysis |
-| **Economist** (`economist`) | Applied policy & impact evaluation: Difference-in-Differences (canonical & staggered), Propensity Score Matching (PSM & PSM-DiD), Synthetic Control/SDID, IV, RDD, HM Treasury Green/Magenta Book CBA, crime/justice/public policy & institutional incentives |
-| **Scientific Figure Designer** (`scientific-figure-designer`) | Publication-grade scientific figures (DiD event studies, PSM Love/overlap plots, forest plots, KM curves, IMD inequality charts), PRISMA/STROBE/RoB diagrams, causal DAGs, and SVG graphical abstracts (300–600 DPI + vector) |
 
 ---
 
@@ -77,8 +90,8 @@ Pair **Brummie Researcher Lab** with the official **Scientific Literature** plug
 
 ## Example Prompts
 
-- *"Have the economist and statistician design a staggered Difference-in-Differences impact evaluation for a local authority intervention in Python and Stata."*
-- *"Have the systematic reviewer draft a PubMed + Embase search strategy and ask the administrator to build our PRISMA screening tracker."*
-- *"Ask the public health specialist and economist to evaluate the equity, prevention, and cost-benefit implications of a violence reduction policy."*
+- *"Have the economist and quantitative-statistician design a staggered Difference-in-Differences impact evaluation for a local authority intervention in Python and Stata."*
+- *"Have the public health & systematic reviewer draft a PubMed + Embase search strategy and ask the lab administrator to build our PRISMA screening tracker."*
+- *"Ask the qualitative researcher, quantitative-statistician, mixed methods researcher, and PPIE officer to triangulate findings and recommend real-world community engagement."*
 - *"Ask the peer reviewer to critique my Chapter 1 draft like Reviewer #2, then have the academic editor produce a Word-ready revision table in Vancouver style."*
 - Use `/teamwork` in Antigravity to run multiple lab members collaboratively on a larger paper or thesis chapter.

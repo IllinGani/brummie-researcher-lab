@@ -1,18 +1,18 @@
 {
   "name": "brummie-researcher-lab",
   "displayName": "Brummie Researcher Lab",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "author": {
     "name": "Illin Gani (The Brummie Researcher)",
     "url": "https://illingani.co.uk"
   },
   "homepage": "https://illingani.co.uk",
   "repository": "https://github.com/IllinGani/brummie-researcher-lab",
-  "description": "A multidisciplinary research lab inspired by illingani.co.uk — 10 specialist agents and methodological SOPs for public health, violence & inequalities research, quasi-experimental policy impact evaluation (DiD, PSM, IV, RDD), qualitative/quantitative methods, systematic reviews, publication-grade scientific figures, and Word-first academic writing.",
+  "description": "A multidisciplinary research lab inspired by illingani.co.uk — 10 specialist agents (including PPIE Officer, Mixed Methods Researcher, combined Quantitative & Statistician, and Public Health & Systematic Reviewer), live pixel-art animated lab visualiser, and methodological SOPs for public health, violence & inequalities, quasi-experimental policy impact evaluation, qualitative/quantitative/mixed methods, systematic reviews, scientific figures, and Word-first academic writing.",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
-    "Have the economist and statistician design a staggered Difference-in-Differences policy impact evaluation in Python and Stata",
-    "Ask the systematic reviewer to build a PRISMA search strategy and the administrator to set up our review tracker",
+    "Have the economist and quantitative-statistician design a staggered Difference-in-Differences policy impact evaluation in Python and Stata",
+    "Ask the qualitative researcher, quantitative-statistician, mixed methods researcher, and PPIE officer to triangulate findings and recommend real-world community engagement",
     "Have the peer reviewer and academic editor critique my Word draft and format references in Vancouver style"
   ]
 }

@@ -5,3 +5,5 @@ __pycache__/
 .venv/
 *.tmp
 ~$*.docx
+.lab_data/
+ui/node_modules/
