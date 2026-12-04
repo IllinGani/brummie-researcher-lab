@@ -1246,10 +1246,14 @@ export class PixelLabRenderer {
       !items.some((i) => i.agentId === state.hoveredId)
     ) {
       const ag = state.agents.get(state.hoveredId);
-      if (ag && ag.activity) {
+      if (ag) {
+        const hoverText =
+          ag.status === 'idle'
+            ? `${ag.name} · Click to inspect`
+            : `${ag.activity || ag.name} · Click`;
         items.push({
           agentId: ag.id,
-          text: ag.activity,
+          text: hoverText,
           color: ag.accent,
           kind: 'hover',
         });

@@ -7,10 +7,13 @@ export function createIdleSnapshot(): LabSnapshot {
       name: 'Principal Investigator',
       short: 'Principal Investigator',
       accent: '#38BDF8',
+      wing: 'Central Hub',
+      skills: ['uk-grant-and-impact'],
       specialty: 'Lab Coordinator & Synthesis (illingani.co.uk)',
       status: 'idle',
       activity: 'Ready to coordinate',
       role: 'Principal Investigator',
+      model_tier: 'full',
       current_task: '',
       last_ts: 0,
       message_count: 0,
@@ -21,10 +24,13 @@ export function createIdleSnapshot(): LabSnapshot {
       name: 'Peer Reviewer #2',
       short: 'Peer Reviewer #2',
       accent: '#F43F5E',
+      wing: 'Publishing & Governance Wing',
+      skills: ['peer-review-and-rebuttal'],
       specialty: 'Reviewer #2 critique, bias audits & rebuttal tables',
       status: 'idle',
       activity: 'At station',
       role: 'Peer Reviewer #2',
+      model_tier: '',
       current_task: '',
       last_ts: 0,
       message_count: 0,
@@ -35,10 +41,13 @@ export function createIdleSnapshot(): LabSnapshot {
       name: 'Academic Editor',
       short: 'Academic Editor',
       accent: '#3B82F6',
+      wing: 'Publishing & Governance Wing',
+      skills: ['word-manuscript-prep', 'uk-grant-and-impact'],
       specialty: 'Prose polish, Word .docx & Vancouver refs',
       status: 'idle',
       activity: 'At station',
       role: 'Academic Editor',
+      model_tier: '',
       current_task: '',
       last_ts: 0,
       message_count: 0,
@@ -49,10 +58,13 @@ export function createIdleSnapshot(): LabSnapshot {
       name: 'Lab Administrator',
       short: 'Lab Administrator',
       accent: '#F59E0B',
+      wing: 'Publishing & Governance Wing',
+      skills: ['uk-grant-and-impact', 'ppie-pirit-protocol'],
       specialty: 'Timelines, ethics, GDPR, PPIE logistics & packs',
       status: 'idle',
       activity: 'At station',
       role: 'Lab Administrator',
+      model_tier: '',
       current_task: '',
       last_ts: 0,
       message_count: 0,
@@ -63,10 +75,13 @@ export function createIdleSnapshot(): LabSnapshot {
       name: 'Qualitative Researcher',
       short: 'Qualitative Researcher',
       accent: '#A78BFA',
+      wing: 'Community & Triangulation Wing',
+      skills: ['qualitative-analysis-sop'],
       specialty: 'Thematic & framework analysis, COREQ/SRQR',
       status: 'idle',
       activity: 'At station',
       role: 'Qualitative Researcher',
+      model_tier: '',
       current_task: '',
       last_ts: 0,
       message_count: 0,
@@ -77,10 +92,13 @@ export function createIdleSnapshot(): LabSnapshot {
       name: 'Scientific Figure Designer',
       short: 'Scientific Figure Designer',
       accent: '#FB923C',
+      wing: 'Visualisation Hub',
+      skills: ['scientific-figure-generator'],
       specialty: 'Publication plots, PRISMA/DAGs & joint displays',
       status: 'idle',
       activity: 'At station',
       role: 'Scientific Figure Designer',
+      model_tier: '',
       current_task: '',
       last_ts: 0,
       message_count: 0,
@@ -91,10 +109,13 @@ export function createIdleSnapshot(): LabSnapshot {
       name: 'PPIE Officer',
       short: 'PPIE Officer',
       accent: '#EC4899',
+      wing: 'Community & Triangulation Wing',
+      skills: ['ppie-pirit-protocol', 'uk-grant-and-impact'],
       specialty: 'Patient & public involvement, real-world impact & GRIPP2',
       status: 'idle',
       activity: 'At station',
       role: 'PPIE Officer',
+      model_tier: '',
       current_task: '',
       last_ts: 0,
       message_count: 0,
@@ -105,10 +126,13 @@ export function createIdleSnapshot(): LabSnapshot {
       name: 'Public Health & Systematic Reviewer',
       short: 'Public Health & Systematic Reviewer',
       accent: '#14B8A6',
+      wing: 'Empirical & Policy Wing',
+      skills: ['systematic-review-protocol', 'uk-grant-and-impact'],
       specialty: 'Epidemiology, inequalities, PRISMA 2020, RoB & GRADE',
       status: 'idle',
       activity: 'At station',
       role: 'Public Health & Systematic Reviewer',
+      model_tier: '',
       current_task: '',
       last_ts: 0,
       message_count: 0,
@@ -119,10 +143,13 @@ export function createIdleSnapshot(): LabSnapshot {
       name: 'Economist',
       short: 'Economist',
       accent: '#FBBF24',
+      wing: 'Empirical & Policy Wing',
+      skills: ['policy-impact-evaluation', 'uk-grant-and-impact'],
       specialty: 'DiD, PSM, IV/RDD & HM Treasury Green Book CBA',
       status: 'idle',
       activity: 'At station',
       role: 'Economist',
+      model_tier: '',
       current_task: '',
       last_ts: 0,
       message_count: 0,
@@ -133,10 +160,13 @@ export function createIdleSnapshot(): LabSnapshot {
       name: 'Quantitative & Statistician',
       short: 'Quantitative & Statistician',
       accent: '#10B981',
+      wing: 'Empirical & Policy Wing',
+      skills: ['quant-stats-pipeline'],
       specialty: 'Data pipelines, Table 1, SAPs, DAGs, models & MICE',
       status: 'idle',
       activity: 'At station',
       role: 'Quantitative & Statistician',
+      model_tier: '',
       current_task: '',
       last_ts: 0,
       message_count: 0,
@@ -147,10 +177,13 @@ export function createIdleSnapshot(): LabSnapshot {
       name: 'Mixed Methods Researcher',
       short: 'Mixed Methods Researcher',
       accent: '#06B6D4',
+      wing: 'Community & Triangulation Wing',
+      skills: ['mixed-methods-triangulation'],
       specialty: 'Quant + qual triangulation, joint displays & GRAMMS',
       status: 'idle',
       activity: 'At station',
       role: 'Mixed Methods Researcher',
+      model_tier: '',
       current_task: '',
       last_ts: 0,
       message_count: 0,
@@ -192,6 +225,7 @@ const DEMO_SCRIPT: DemoBeat[] = [
       pi.last_ts = ts;
       const ph = snap.agents.find((a) => a.id === 'public-health-reviewer')!;
       ph.status = 'working';
+      ph.model_tier = 'full';
       ph.activity = 'Running PRISMA & IMD audit';
       ph.current_task = 'Synthesise violence-prevention evidence and frame IMD decile equity across West Midlands wards.';
       ph.tools_used = ['PubMed MeSH check', 'IMD 2019 equity'];
@@ -204,6 +238,7 @@ const DEMO_SCRIPT: DemoBeat[] = [
         from: 'pi',
         to: 'public-health-reviewer',
         kind: 'delegate',
+        model_tier: 'full',
         text: 'Synthesise upstream prevention evidence and frame IMD decile equity across Birmingham wards.',
       };
     },
@@ -214,6 +249,7 @@ const DEMO_SCRIPT: DemoBeat[] = [
       const pi = snap.agents.find((a) => a.id === 'pi')!;
       const econ = snap.agents.find((a) => a.id === 'economist')!;
       econ.status = 'working';
+      econ.model_tier = 'pro';
       econ.activity = 'Estimating staggered DiD';
       econ.current_task = 'Run Callaway & Sant’Anna staggered DiD + HM Treasury Green Book CBA in Python/Stata.';
       econ.tools_used = ['Running pyfixest', 'Green Book CBA'];
@@ -226,6 +262,7 @@ const DEMO_SCRIPT: DemoBeat[] = [
         from: 'pi',
         to: 'economist',
         kind: 'delegate',
+        model_tier: 'pro',
         text: 'Specify staggered DiD for phased navigator rollout and draft HM Treasury Green Book CBA.',
       };
     },
@@ -402,10 +439,12 @@ const DEMO_SCRIPT: DemoBeat[] = [
       ppie.activity = 'PPIE plan ready';
       ppie.last_ts = ts;
       admin.status = 'working';
+      admin.model_tier = 'flash';
       admin.activity = 'Logging PPIE & ethics';
       admin.tools_used = ['NIHR payment budget', 'GDPR checklist'];
       admin.last_ts = ts;
       fig.status = 'working';
+      fig.model_tier = 'full';
       fig.activity = 'Rendering 600 DPI plots';
       fig.tools_used = ['Event-study SVG', 'Joint display fig'];
       fig.last_ts = ts;
@@ -417,6 +456,7 @@ const DEMO_SCRIPT: DemoBeat[] = [
         from: 'ppie-officer',
         to: 'lab-administrator',
         kind: 'message',
+        model_tier: 'flash',
         text: 'Recommended youth advisory workshops with VCSE hubs and NIHR contributor honoraria; sharing drafts/ppie_plan.md for governance tracker.',
       };
     },
@@ -464,12 +504,54 @@ const DEMO_SCRIPT: DemoBeat[] = [
       pi.last_ts = ts;
       ed.message_count++;
       pi.message_count++;
+      snap.files = [
+        {
+          path: '/demo/birmingham_violence_eval/Birmingham_Violence_Evaluation_Brief.docx',
+          name: 'Birmingham_Violence_Evaluation_Brief.docx',
+          ext: '.docx',
+          kind: 'report',
+          size: 18420,
+          mtime: ts,
+          project: 'birmingham_violence_eval',
+          subfolder: '',
+          agent_id: 'academic-editor',
+          agent_name: 'Academic Editor',
+          accent: '#3B82F6',
+        },
+        {
+          path: '/demo/birmingham_violence_eval/figures/fig1_event_study.svg',
+          name: 'fig1_event_study.svg',
+          ext: '.svg',
+          kind: 'figure',
+          size: 42810,
+          mtime: ts - 12,
+          project: 'birmingham_violence_eval',
+          subfolder: 'figures',
+          agent_id: 'scientific-figure-designer',
+          agent_name: 'Scientific Figure Designer',
+          accent: '#FB923C',
+        },
+        {
+          path: '/demo/ppie_pirit_governance/ppie_pirit_tracker.md',
+          name: 'ppie_pirit_tracker.md',
+          ext: '.md',
+          kind: 'draft',
+          size: 6240,
+          mtime: ts - 25,
+          project: 'ppie_pirit_governance',
+          subfolder: '',
+          agent_id: 'ppie-officer',
+          agent_name: 'PPIE Officer',
+          accent: '#EC4899',
+        },
+      ];
       return {
         id: `demo-10-${ts}`,
         ts,
         from: 'academic-editor',
         to: 'pi',
         kind: 'reply',
+        model_tier: 'full',
         text: 'Final .docx manuscript, joint display, NIHR PPIE lay summary, Vancouver refs, and Reviewer #2 rebuttal table ready.',
       };
     },

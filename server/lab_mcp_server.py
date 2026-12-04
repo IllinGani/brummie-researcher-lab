@@ -30,14 +30,16 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 PLUGIN_ROOT = Path(__file__).resolve().parent.parent
 APP_URI = "ui://brummie-lab/app.html"
 SERVER_NAME = "brummie-researcher-lab"
-SERVER_VERSION = "1.2.0"
+SERVER_VERSION = "1.4.0"
 
-SPECIALISTS: List[Dict[str, str]] = [
+SPECIALISTS: List[Dict[str, Any]] = [
     {
         "id": "peer-reviewer",
         "name": "Peer Reviewer #2",
         "short": "Peer Reviewer #2",
         "accent": "#F43F5E",
+        "wing": "Publishing & Governance Wing",
+        "skills": ["peer-review-and-rebuttal"],
         "specialty": "Reviewer #2 critique, bias audits & rebuttal tables",
     },
     {
@@ -45,6 +47,8 @@ SPECIALISTS: List[Dict[str, str]] = [
         "name": "Academic Editor",
         "short": "Academic Editor",
         "accent": "#3B82F6",
+        "wing": "Publishing & Governance Wing",
+        "skills": ["word-manuscript-prep", "uk-grant-and-impact"],
         "specialty": "Prose polish, Word .docx & Vancouver refs",
     },
     {
@@ -52,6 +56,8 @@ SPECIALISTS: List[Dict[str, str]] = [
         "name": "Lab Administrator",
         "short": "Lab Administrator",
         "accent": "#F59E0B",
+        "wing": "Publishing & Governance Wing",
+        "skills": ["uk-grant-and-impact", "ppie-pirit-protocol"],
         "specialty": "Timelines, ethics, GDPR, PPIE logistics & packs",
     },
     {
@@ -59,6 +65,8 @@ SPECIALISTS: List[Dict[str, str]] = [
         "name": "Qualitative Researcher",
         "short": "Qualitative Researcher",
         "accent": "#A78BFA",
+        "wing": "Community & Triangulation Wing",
+        "skills": ["qualitative-analysis-sop"],
         "specialty": "Thematic & framework analysis, COREQ/SRQR",
     },
     {
@@ -66,6 +74,8 @@ SPECIALISTS: List[Dict[str, str]] = [
         "name": "Scientific Figure Designer",
         "short": "Scientific Figure Designer",
         "accent": "#FB923C",
+        "wing": "Visualisation Hub",
+        "skills": ["scientific-figure-generator"],
         "specialty": "Publication plots, PRISMA/DAGs & joint displays",
     },
     {
@@ -73,6 +83,8 @@ SPECIALISTS: List[Dict[str, str]] = [
         "name": "PPIE Officer",
         "short": "PPIE Officer",
         "accent": "#EC4899",
+        "wing": "Community & Triangulation Wing",
+        "skills": ["ppie-pirit-protocol", "uk-grant-and-impact"],
         "specialty": "Patient & public involvement, real-world impact & GRIPP2",
     },
     {
@@ -80,6 +92,8 @@ SPECIALISTS: List[Dict[str, str]] = [
         "name": "Public Health & Systematic Reviewer",
         "short": "Public Health & Systematic Reviewer",
         "accent": "#14B8A6",
+        "wing": "Empirical & Policy Wing",
+        "skills": ["systematic-review-protocol", "uk-grant-and-impact"],
         "specialty": "Epidemiology, inequalities, PRISMA 2020, RoB & GRADE",
     },
     {
@@ -87,6 +101,8 @@ SPECIALISTS: List[Dict[str, str]] = [
         "name": "Economist",
         "short": "Economist",
         "accent": "#FBBF24",
+        "wing": "Empirical & Policy Wing",
+        "skills": ["policy-impact-evaluation", "uk-grant-and-impact"],
         "specialty": "DiD, PSM, IV/RDD & HM Treasury Green Book CBA",
     },
     {
@@ -94,6 +110,8 @@ SPECIALISTS: List[Dict[str, str]] = [
         "name": "Quantitative & Statistician",
         "short": "Quantitative & Statistician",
         "accent": "#10B981",
+        "wing": "Empirical & Policy Wing",
+        "skills": ["quant-stats-pipeline"],
         "specialty": "Data pipelines, Table 1, SAPs, DAGs, models & MICE",
     },
     {
@@ -101,6 +119,8 @@ SPECIALISTS: List[Dict[str, str]] = [
         "name": "Mixed Methods Researcher",
         "short": "Mixed Methods Researcher",
         "accent": "#06B6D4",
+        "wing": "Community & Triangulation Wing",
+        "skills": ["mixed-methods-triangulation"],
         "specialty": "Quant + qual triangulation, joint displays & GRAMMS",
     },
 ]
@@ -124,6 +144,44 @@ INTERNAL_FILE_NAMES = {
 ABS_FILE_RE = re.compile(
     r"(?:/[A-Za-z0-9._@+\-/ ]+\.(?:docx|pdf|md|txt|csv|tsv|xlsx|xls|png|svg|jpg|jpeg|html|py|R|r|do|bib))(?=$|[^A-Za-z0-9_])"
 )
+
+
+GENERIC_SUBFOLDERS = {
+    "ideas", "review", "drafts", "analysis", "figures", "tables", "outputs",
+    "scripts", "bid", "data", "docs", "reports", "deliverables",
+    "00_admin", "01_protocol", "02_data_raw", "03_code", "04_outputs",
+    "05_manuscript_docx", "06_submission",
+}
+
+
+def _normalize_model_tier(raw: Any) -> str:
+    m = str(raw or "").strip().lower()
+    if not m:
+        return ""
+    if m == "flash_lite" or "lite" in m:
+        return "lite"
+    if "flash" in m:
+        return "flash"
+    if m == "pro":
+        return "pro"
+    if m == "inherit":
+        return "full"
+    return m
+
+
+def _extract_project_and_subfolder(resolved: Path) -> Tuple[str, str]:
+    """Derive a human-readable project folder name and optional subfolder."""
+    parts = resolved.parts
+    # Group Antigravity brain scratch files cleanly under a neutral bucket
+    if "brain" in parts and "scratch" in parts:
+        return "session-scratch", ""
+    parent = resolved.parent
+    pname = parent.name
+    if pname.lower() in GENERIC_SUBFOLDERS and parent.parent.name not in ("", "/", "scratch", "tmp"):
+        return parent.parent.name, pname
+    if pname in ("scratch", "tmp", "Desktop", "Documents"):
+        return pname, ""
+    return pname or "workspace", ""
 
 
 def _classify_file_kind(ext: str) -> str:
@@ -404,11 +462,13 @@ class LabStateEngine:
                                 type_name = str(_unwrap_arg(targs.get("TypeName")) or "")
                                 role = str(_unwrap_arg(targs.get("Role")) or type_name)
                                 prompt = str(_unwrap_arg(targs.get("Prompt")) or "")
+                                model_tier = _normalize_model_tier(_unwrap_arg(targs.get("Model")) or "inherit")
                                 pending_invokes.append(
                                     {
                                         "type_name": type_name,
                                         "role": role,
                                         "prompt": _truncate(prompt, 240),
+                                        "model_tier": model_tier,
                                         "ts": ts,
                                     }
                                 )
@@ -416,6 +476,10 @@ class LabStateEngine:
                                 fpath = str(_unwrap_arg(targs.get("Path") or targs.get("path")) or "")
                                 if fpath:
                                     written_files.append(fpath)
+                            elif tc_name == "run_command":
+                                cmd = str(_unwrap_arg(targs.get("CommandLine") or "") or "")
+                                for fm in ABS_FILE_RE.findall(cmd):
+                                    written_files.append(fm)
                             elif tc_name == "send_message":
                                 mtxt = str(_unwrap_arg(targs.get("Message") or targs.get("message")) or "")
                                 for fm in ABS_FILE_RE.findall(mtxt):
@@ -433,6 +497,7 @@ class LabStateEngine:
                                     "type_name": inv["type_name"],
                                     "role": inv["role"],
                                     "prompt": inv["prompt"],
+                                    "model_tier": inv.get("model_tier") or "full",
                                     "started_at": inv["ts"] or ts,
                                 }
 
@@ -515,6 +580,7 @@ class LabStateEngine:
                         "type_name": str(targs.get("type_name") or ""),
                         "role": str(targs.get("role") or targs.get("type_name") or ""),
                         "prompt": str(targs.get("prompt") or ""),
+                        "model_tier": _normalize_model_tier(targs.get("model") or "inherit"),
                     }
                 )
             elif ev_type == "SessionStart" and cid:
@@ -536,6 +602,7 @@ class LabStateEngine:
                             "type_name": inv["type_name"],
                             "role": inv["role"],
                             "prompt": inv["prompt"],
+                            "model_tier": inv.get("model_tier") or "full",
                             "started_at": inv["ts"],
                             "desk_id": desk,
                         }
@@ -597,10 +664,13 @@ class LabStateEngine:
                 "name": "Principal Investigator",
                 "short": "PI",
                 "accent": "#38BDF8",
+                "wing": "Central Hub",
+                "skills": ["uk-grant-and-impact"],
                 "specialty": "Lab Coordinator & Synthesis (illingani.co.uk)",
                 "status": "idle",
                 "activity": "Ready to coordinate",
                 "role": "Principal Investigator",
+                "model_tier": "full",
                 "current_task": meta.get("active_focus") or "",
                 "last_ts": 0.0,
                 "message_count": 0,
@@ -613,10 +683,13 @@ class LabStateEngine:
                 "name": spec["name"],
                 "short": spec["short"],
                 "accent": spec["accent"],
+                "wing": spec["wing"],
+                "skills": list(spec["skills"]),
                 "specialty": spec["specialty"],
                 "status": "idle",
                 "activity": "At station",
                 "role": spec["name"],
+                "model_tier": "",
                 "current_task": "",
                 "last_ts": 0.0,
                 "message_count": 0,
@@ -648,6 +721,7 @@ class LabStateEngine:
                 mtime = 0.0
             ag = agents_state.get(agent_id) or agents_state["pi"]
             ext = resolved.suffix.lower()
+            project, subfolder = _extract_project_and_subfolder(resolved)
             files_by_path[key] = {
                 "path": key,
                 "name": resolved.name,
@@ -655,6 +729,8 @@ class LabStateEngine:
                 "kind": _classify_file_kind(ext),
                 "size": size,
                 "mtime": mtime,
+                "project": project,
+                "subfolder": subfolder,
                 "agent_id": ag["id"],
                 "agent_name": ag["name"],
                 "accent": ag["accent"],
@@ -692,6 +768,8 @@ class LabStateEngine:
                     st["role"] = info["role"]
                 if info.get("prompt"):
                     st["current_task"] = info["prompt"]
+                if info.get("model_tier"):
+                    st["model_tier"] = info["model_tier"]
                 started = float(info.get("started_at") or 0)
                 if started:
                     st["last_ts"] = max(st["last_ts"], started)
@@ -707,6 +785,7 @@ class LabStateEngine:
                 to_label: str,
                 kind: str,
                 text: str,
+                model_tier: str = "",
             ) -> None:
                 # Skip noisy internal PI -> PI status relays so specialist handoffs stay front and centre
                 if from_desk == "pi" and to_desk == "pi":
@@ -724,6 +803,7 @@ class LabStateEngine:
                         "to": to_desk,
                         "to_label": to_label,
                         "kind": kind,
+                        "model_tier": model_tier,
                         "text": _truncate(text, 240),
                     }
                 )
@@ -778,12 +858,15 @@ class LabStateEngine:
                         target_type = str(targs.get("type_name") or "")
                         role_txt = str(targs.get("role") or target_type)
                         prompt_txt = str(targs.get("prompt") or "")
+                        model_tier = _normalize_model_tier(targs.get("model") or "inherit")
                         target_desk = _resolve_desk(target_type, role_txt, prompt_txt)
 
                         if target_desk in agents_state and target_desk != "pi":
                             tst = agents_state[target_desk]
                             tst["role"] = role_txt or tst["name"]
                             tst["current_task"] = prompt_txt
+                            if model_tier:
+                                tst["model_tier"] = model_tier
                             if now - ts < 180 and tst["status"] != "done":
                                 tst["status"] = "working"
                                 tst["activity"] = f"{role_txt}: starting…"
@@ -801,6 +884,7 @@ class LabStateEngine:
                             role_txt or target_desk,
                             "delegate",
                             prompt_txt,
+                            model_tier,
                         )
 
                     elif tname == "send_message":
@@ -826,6 +910,7 @@ class LabStateEngine:
                             target_label,
                             kind,
                             msg_txt,
+                            st.get("model_tier") or "",
                         )
 
             # Supplement with any transcript-only replies & written files
@@ -855,6 +940,7 @@ class LabStateEngine:
                         recip_label,
                         "reply" if recip_desk == "pi" else "message",
                         rep_txt,
+                        agents_state.get(src_desk, {}).get("model_tier") or "",
                     )
 
         # Age out stale "working" indicators if no activity for > 3 minutes
@@ -877,7 +963,7 @@ class LabStateEngine:
         files_list = sorted(
             files_by_path.values(),
             key=lambda f: (kind_rank.get(f["kind"], 5), -float(f.get("mtime", 0))),
-        )[:40]
+        )[:80]
 
         return {
             "server_time": round(now, 3),

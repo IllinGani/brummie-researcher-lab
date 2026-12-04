@@ -365,9 +365,80 @@ body,
 .comm-route {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 4px;
   font-weight: 700;
   min-width: 0;
+}
+
+.inline-agent-btn {
+  appearance: none;
+  background: transparent;
+  border: none;
+  padding: 0;
+  font: inherit;
+  font-weight: 700;
+  color: var(--lab-text);
+  cursor: pointer;
+  text-align: left;
+}
+
+.inline-agent-btn:hover {
+  text-decoration: underline;
+}
+
+.model-pill {
+  font-size: 8.5px;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 4px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  border: 1px solid transparent;
+  line-height: 1.3;
+  flex-shrink: 0;
+}
+
+.model-pill.flash {
+  background: rgba(245, 158, 11, 0.18);
+  color: #fbbf24;
+  border-color: rgba(245, 158, 11, 0.45);
+}
+
+.model-pill.lite {
+  background: rgba(20, 184, 166, 0.16);
+  color: #2dd4bf;
+  border-color: rgba(20, 184, 166, 0.4);
+}
+
+.model-pill.pro {
+  background: rgba(99, 102, 241, 0.22);
+  color: #a5b4fc;
+  border-color: rgba(99, 102, 241, 0.45);
+}
+
+.model-pill.full {
+  background: rgba(56, 189, 248, 0.15);
+  color: #7dd3fc;
+  border-color: rgba(56, 189, 248, 0.35);
+}
+
+.chip-tier {
+  font-size: 8.5px;
+  font-weight: 800;
+  padding: 0 3.5px;
+  border-radius: 3px;
+  line-height: 1.35;
+}
+
+.chip-tier.flash {
+  background: rgba(245, 158, 11, 0.22);
+  color: #fbbf24;
+}
+
+.chip-tier.lite {
+  background: rgba(20, 184, 166, 0.22);
+  color: #2dd4bf;
 }
 
 .comm-tag {
@@ -400,9 +471,44 @@ body,
   border-radius: 8px;
   background: var(--lab-surface);
   border: 1px solid var(--lab-border);
+  border-top: 2px solid var(--inspector-accent, #38bdf8);
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+.inspector-badges {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 3px 0 4px;
+}
+
+.wing-badge {
+  font-size: 9.5px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--lab-surface-alt);
+  border: 1px solid var(--lab-border);
+  color: var(--lab-text-muted);
+}
+
+.skill-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.skill-pill {
+  font-size: 9.5px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(20, 184, 166, 0.14);
+  border: 1px solid rgba(20, 184, 166, 0.35);
+  color: #5eead4;
 }
 
 .inspector-top {
@@ -453,6 +559,71 @@ body,
 
 .empty-state p + p {
   margin-top: 6px;
+}
+
+/* Project filter bar in Files tab */
+.project-filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  margin-bottom: 2px;
+  border-bottom: 1px solid var(--lab-border);
+  flex-shrink: 0;
+}
+
+.project-pill {
+  appearance: none;
+  border: 1px solid var(--lab-border);
+  background: var(--lab-surface);
+  color: var(--lab-text-muted);
+  font-size: 10px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: border-color 0.12s, color 0.12s, background 0.12s;
+}
+
+.project-pill:hover {
+  border-color: var(--lab-sky);
+  color: var(--lab-text);
+}
+
+.project-pill.active {
+  background: #12344d;
+  border-color: #38bdf8;
+  color: #f8fafc;
+}
+
+.file-pills {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.file-new-badge {
+  font-size: 8.5px;
+  font-weight: 800;
+  padding: 1px 4.5px;
+  border-radius: 4px;
+  letter-spacing: 0.04em;
+  background: rgba(16, 185, 129, 0.2);
+  border: 1px solid rgba(16, 185, 129, 0.45);
+  color: #34d399;
+}
+
+.file-project-badge {
+  font-size: 9.5px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--lab-surface-alt);
+  border: 1px solid var(--lab-border);
+  color: var(--lab-text-muted);
 }
 
 /* File deliverable cards */
@@ -566,4 +737,37 @@ body,
 .lab-toast.show {
   opacity: 1;
   transform: translateY(0);
+}
+
+/* Crisp light-theme overrides for badges */
+[data-theme='light'] .model-pill.flash,
+[data-theme='light'] .chip-tier.flash {
+  color: #b45309;
+  background: rgba(245, 158, 11, 0.16);
+}
+
+[data-theme='light'] .model-pill.lite,
+[data-theme='light'] .chip-tier.lite {
+  color: #0f766e;
+  background: rgba(20, 184, 166, 0.16);
+}
+
+[data-theme='light'] .model-pill.pro {
+  color: #4338ca;
+  background: rgba(99, 102, 241, 0.14);
+}
+
+[data-theme='light'] .model-pill.full {
+  color: #0369a1;
+  background: rgba(56, 189, 248, 0.16);
+}
+
+[data-theme='light'] .skill-pill {
+  color: #0f766e;
+  background: rgba(20, 184, 166, 0.12);
+}
+
+[data-theme='light'] .file-new-badge {
+  color: #047857;
+  background: rgba(16, 185, 129, 0.15);
 }

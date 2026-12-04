@@ -5,10 +5,13 @@ export interface LabAgent {
   name: string;
   short: string;
   accent: string;
+  wing?: string;
+  skills?: string[];
   specialty: string;
   status: AgentStatus;
   activity: string;
   role: string;
+  model_tier?: string;
   current_task: string;
   last_ts: number;
   message_count: number;
@@ -23,6 +26,7 @@ export interface LabMessage {
   to: string;
   to_label?: string;
   kind: 'delegate' | 'message' | 'reply';
+  model_tier?: string;
   text: string;
 }
 
@@ -40,6 +44,8 @@ export interface LabFile {
   kind: 'report' | 'figure' | 'draft' | 'data' | 'code';
   size: number;
   mtime: number;
+  project?: string;
+  subfolder?: string;
   agent_id: string;
   agent_name: string;
   accent: string;

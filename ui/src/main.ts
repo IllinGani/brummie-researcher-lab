@@ -23,6 +23,7 @@ let liveSnapshot: LabSnapshot = createIdleSnapshot();
 let selectedAgentId: string = 'pi';
 let hoveredAgentId: string | null = null;
 let activeTab: 'comms' | 'files' | 'inspector' = 'comms';
+let selectedProjectFilter: string = 'all';
 let selectedSessionId: string | null = null;
 let lightMode = false;
 let pollInFlight = false;
@@ -291,6 +292,9 @@ function normalizeSnapshot(raw: LabSnapshot): LabSnapshot {
       if (incoming.activity) target.activity = incoming.activity;
     }
     if (incoming.current_task) target.current_task = incoming.current_task;
+    if (incoming.wing) target.wing = incoming.wing;
+    if (incoming.skills && incoming.skills.length > 0) target.skills = [...incoming.skills];
+    if (incoming.model_tier) target.model_tier = incoming.model_tier;
     if (incoming.last_ts > target.last_ts) {
       target.last_ts = incoming.last_ts;
       if (incoming.role) target.role = incoming.role;
@@ -430,9 +434,16 @@ function renderChrome(): void {
       ]
         .filter(Boolean)
         .join(' ');
-      return `<button class="${classes}" data-agent="${escapeHtml(a.id)}" style="--chip-accent:${a.accent}" type="button">
+      const tierBadge =
+        a.model_tier === 'flash'
+          ? '<span class="chip-tier flash">F</span>'
+          : a.model_tier === 'lite'
+            ? '<span class="chip-tier lite">L</span>'
+            : '';
+      return `<button class="${classes}" data-agent="${escapeHtml(a.id)}" style="--chip-accent:${a.accent}" type="button" title="Click to inspect ${escapeHtml(a.name)}">
         <span class="chip-dot" style="background:${dotColor}"></span>
         <span>${escapeHtml(a.name)}</span>
+        ${tierBadge}
       </button>`;
     })
     .join('');
@@ -454,6 +465,23 @@ function renderChrome(): void {
   }
 }
 
+function renderModelBadge(tier?: string): string {
+  const t = (tier || '').toLowerCase();
+  if (!t) return '';
+  if (t === 'flash') return '<span class="model-pill flash" title="Smart tiering: Flash model">FLASH</span>';
+  if (t === 'lite' || t === 'flash_lite') return '<span class="model-pill lite" title="Smart tiering: Flash Lite model">LITE</span>';
+  if (t === 'pro') return '<span class="model-pill pro" title="Full reasoning: Pro model">PRO</span>';
+  if (t === 'full' || t === 'inherit') return '<span class="model-pill full" title="Full reasoning (inherited main model)">FULL</span>';
+  return `<span class="model-pill full">${escapeHtml(t.toUpperCase())}</span>`;
+}
+
+function getFileProject(f: LabFile): string {
+  if (f.project) return f.project;
+  const parts = f.path.split('/').filter(Boolean);
+  if (parts.length >= 2) return parts[parts.length - 2];
+  return 'workspace';
+}
+
 function renderFileCard(f: LabFile): string {
   const pillLabel =
     f.ext === '.docx'
@@ -462,13 +490,20 @@ function renderFileCard(f: LabFile): string {
         ? 'PDF'
         : f.kind.toUpperCase();
   const openLabel = f.ext === '.docx' ? 'Open in Word' : 'Open';
+  const proj = getFileProject(f);
+  const locLabel = f.subfolder ? `${proj} / ${f.subfolder}` : proj;
+  const isFresh = Boolean(f.mtime && snapshot.server_time && snapshot.server_time - f.mtime < 600);
   return `<div class="file-card" style="--file-accent:${f.accent || '#38BDF8'}">
     <div class="file-top">
       <div class="file-name">${escapeHtml(f.name)}</div>
-      <span class="file-kind-pill ${escapeHtml(f.kind)}">${escapeHtml(pillLabel)}</span>
+      <div class="file-pills">
+        ${isFresh ? '<span class="file-new-badge">NEW</span>' : ''}
+        <span class="file-kind-pill ${escapeHtml(f.kind)}">${escapeHtml(pillLabel)}</span>
+      </div>
     </div>
     <div class="file-meta">
-      <span style="color:${f.accent || '#38BDF8'};font-weight:600">${escapeHtml(f.agent_name)}</span>
+      <button class="inline-agent-btn" type="button" data-inspect-agent="${escapeHtml(f.agent_id)}" style="color:${f.accent || '#38BDF8'}">${escapeHtml(f.agent_name)}</button>
+      <span class="file-project-badge" title="Project folder">${escapeHtml(locLabel)}</span>
       ${f.size ? `<span>· ${formatBytes(f.size)}</span>` : ''}
     </div>
     <div class="file-actions">
@@ -488,7 +523,54 @@ function renderFilesList(files: LabFile[]): void {
     `;
     return;
   }
-  panelScrollEl.innerHTML = files.map((f) => renderFileCard(f)).join('');
+
+  // Group projects sorted by most recently updated file (pushing generic scratch bucket last)
+  const projMeta = new Map<string, { count: number; latest: number }>();
+  for (const f of files) {
+    const p = getFileProject(f);
+    const cur = projMeta.get(p) || { count: 0, latest: 0 };
+    cur.count += 1;
+    cur.latest = Math.max(cur.latest, f.mtime || 0);
+    projMeta.set(p, cur);
+  }
+  const projects = Array.from(projMeta.entries()).sort((a, b) => {
+    if (a[0] === 'session-scratch' && b[0] !== 'session-scratch') return 1;
+    if (b[0] === 'session-scratch' && a[0] !== 'session-scratch') return -1;
+    return b[1].latest - a[1].latest;
+  });
+
+  if (selectedProjectFilter !== 'all' && !projMeta.has(selectedProjectFilter)) {
+    selectedProjectFilter = 'all';
+  }
+
+  const visibleFiles =
+    selectedProjectFilter === 'all'
+      ? files
+      : files.filter((f) => getFileProject(f) === selectedProjectFilter);
+
+  const filterBar =
+    projects.length > 1
+      ? `<div class="project-filter-bar" role="tablist" aria-label="Filter files by project">
+          <button class="project-pill ${selectedProjectFilter === 'all' ? 'active' : ''}" type="button" data-project-filter="all">
+            All (${files.length})
+          </button>
+          ${projects
+            .map(
+              ([proj, info]) =>
+                `<button class="project-pill ${selectedProjectFilter === proj ? 'active' : ''}" type="button" data-project-filter="${escapeHtml(proj)}" title="Show files in ${escapeHtml(proj)}">
+                  ${escapeHtml(proj)} (${info.count})
+                </button>`,
+            )
+            .join('')}
+        </div>`
+      : '';
+
+  tabMetaEl.textContent =
+    selectedProjectFilter === 'all'
+      ? `${files.length} files`
+      : `${visibleFiles.length}/${files.length} files`;
+
+  panelScrollEl.innerHTML = `${filterBar}${visibleFiles.map((f) => renderFileCard(f)).join('')}`;
 }
 
 function formatRouteName(
@@ -529,13 +611,15 @@ function renderCommsFeed(agentMap: Map<string, LabAgent>): void {
       const toName = formatRouteName(agentMap, m.to, m.to_label);
       const kindLabel =
         m.kind === 'delegate' ? 'Brief' : m.kind === 'reply' ? 'Report' : 'Msg';
+      const tierHtml = renderModelBadge(m.model_tier);
       return `<div class="comm-card" style="--comm-accent:${accent}">
         <div class="comm-head">
           <span class="comm-route">
-            <span style="color:${accent}">${escapeHtml(fromName)}</span>
+            <button class="inline-agent-btn" type="button" data-inspect-agent="${escapeHtml(m.from)}" style="color:${accent}">${escapeHtml(fromName)}</button>
             <span>→</span>
-            <span>${escapeHtml(toName)}</span>
+            <button class="inline-agent-btn" type="button" data-inspect-agent="${escapeHtml(m.to)}">${escapeHtml(toName)}</button>
             <span class="comm-tag">${kindLabel}</span>
+            ${tierHtml}
           </span>
           <span class="comm-time">${formatTime(m.ts)}</span>
         </div>
@@ -561,6 +645,16 @@ function renderInspector(agentMap: Map<string, LabAgent>): void {
         ? '#10B981'
         : '#64748b';
 
+  const skillsHtml =
+    ag.skills && ag.skills.length > 0
+      ? `<div>
+          <div class="inspector-section-label">Active SOP Skills</div>
+          <div class="skill-pills">${ag.skills
+            .map((s) => `<span class="skill-pill">${escapeHtml(s)}</span>`)
+            .join('')}</div>
+        </div>`
+      : '';
+
   const toolsHtml = ag.tools_used.length
     ? `<div class="tool-pills">${ag.tools_used
         .map((t) => `<span class="tool-pill">${escapeHtml(t)}</span>`)
@@ -572,9 +666,15 @@ function renderInspector(agentMap: Map<string, LabAgent>): void {
         .map((m) => {
           const fromName = agentMap.get(m.from)?.short || m.from;
           const toName = agentMap.get(m.to)?.short || m.to;
+          const tierHtml = renderModelBadge(m.model_tier);
           return `<div class="comm-card" style="--comm-accent:${ag.accent}">
             <div class="comm-head">
-              <span class="comm-route">${escapeHtml(fromName)} → ${escapeHtml(toName)}</span>
+              <span class="comm-route">
+                <button class="inline-agent-btn" type="button" data-inspect-agent="${escapeHtml(m.from)}">${escapeHtml(fromName)}</button>
+                <span>→</span>
+                <button class="inline-agent-btn" type="button" data-inspect-agent="${escapeHtml(m.to)}">${escapeHtml(toName)}</button>
+                ${tierHtml}
+              </span>
               <span class="comm-time">${formatTime(m.ts)}</span>
             </div>
             <div class="comm-body">${escapeHtml(m.text)}</div>
@@ -585,15 +685,19 @@ function renderInspector(agentMap: Map<string, LabAgent>): void {
 
   const agentFiles = (snapshot.files || []).filter((f) => f.agent_id === ag.id);
   const filesHtml = agentFiles.length
-    ? `<div class="inspector-section-label" style="margin-top:4px">Deliverables (${agentFiles.length})</div>
+    ? `<div class="inspector-section-label" style="margin-top:4px">Desk Deliverables (${agentFiles.length})</div>
        ${agentFiles.map((f) => renderFileCard(f)).join('')}`
     : '';
 
+  const tierBadge = renderModelBadge(ag.model_tier);
+  const wingBadge = ag.wing ? `<span class="wing-badge">${escapeHtml(ag.wing)}</span>` : '';
+
   panelScrollEl.innerHTML = `
-    <div class="inspector-card">
+    <div class="inspector-card" style="--inspector-accent:${ag.accent}">
       <div class="inspector-top">
         <div>
           <div class="inspector-name" style="color:${ag.accent}">${escapeHtml(ag.name)}</div>
+          <div class="inspector-badges">${wingBadge}${tierBadge}</div>
           <div class="inspector-spec">${escapeHtml(ag.specialty)}</div>
         </div>
         <span class="status-pill" style="border-color:${statusBadgeColor}">
@@ -601,6 +705,7 @@ function renderInspector(agentMap: Map<string, LabAgent>): void {
           <span>${escapeHtml(ag.status.toUpperCase())}</span>
         </span>
       </div>
+      ${skillsHtml}
       <div>
         <div class="inspector-section-label">Current Activity</div>
         <div>${escapeHtml(ag.activity || 'Idle')}</div>
@@ -619,7 +724,7 @@ function renderInspector(agentMap: Map<string, LabAgent>): void {
       </div>
     </div>
     ${filesHtml}
-    <div class="inspector-section-label" style="margin-top:4px">Station Comms (${related.length})</div>
+    <div class="inspector-section-label" style="margin-top:4px">Recent Handoffs & Comms (${related.length})</div>
     ${msgsHtml}
   `;
 }
@@ -671,6 +776,19 @@ tabInspectorBtn.addEventListener('click', () => {
 });
 
 panelScrollEl.addEventListener('click', (ev) => {
+  const filterBtn = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-project-filter]');
+  if (filterBtn?.dataset.projectFilter) {
+    selectedProjectFilter = filterBtn.dataset.projectFilter;
+    renderChrome();
+    return;
+  }
+  const inspectBtn = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-inspect-agent]');
+  if (inspectBtn?.dataset.inspectAgent) {
+    selectedAgentId = inspectBtn.dataset.inspectAgent;
+    activeTab = 'inspector';
+    renderChrome();
+    return;
+  }
   const openBtn = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-open-path]');
   if (openBtn?.dataset.openPath) {
     void openLabDeliverable(openBtn.dataset.openPath, false);
@@ -914,7 +1032,7 @@ function tick(nowMs: number): void {
 requestAnimationFrame(tick);
 
 // --- MCP Apps Host Connection ---
-const app = new App({ name: 'Brummie Researcher Lab', version: '1.2.0' }, {});
+const app = new App({ name: 'Brummie Researcher Lab', version: '1.4.0' }, {});
 
 function applyHostContext(ctx: ReturnType<App['getHostContext']>): void {
   if (!ctx) return;
