@@ -30,7 +30,16 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 PLUGIN_ROOT = Path(__file__).resolve().parent.parent
 APP_URI = "ui://brummie-lab/app.html"
 SERVER_NAME = "brummie-researcher-lab"
-SERVER_VERSION = "1.4.0"
+SERVER_VERSION = "1.5.0"
+
+_LIB_SCRIPTS_DIR = str(PLUGIN_ROOT / "skills" / "lab-reference-library" / "scripts")
+if _LIB_SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _LIB_SCRIPTS_DIR)
+
+try:
+    import lab_library as _lab_lib  # type: ignore[import-not-found]
+except Exception:
+    _lab_lib = None
 
 SPECIALISTS: List[Dict[str, Any]] = [
     {
@@ -48,7 +57,7 @@ SPECIALISTS: List[Dict[str, Any]] = [
         "short": "Academic Editor",
         "accent": "#3B82F6",
         "wing": "Publishing & Governance Wing",
-        "skills": ["word-manuscript-prep", "uk-grant-and-impact"],
+        "skills": ["word-manuscript-prep", "lab-reference-library", "uk-grant-and-impact"],
         "specialty": "Prose polish, Word .docx & Vancouver refs",
     },
     {
@@ -57,8 +66,8 @@ SPECIALISTS: List[Dict[str, Any]] = [
         "short": "Lab Administrator",
         "accent": "#F59E0B",
         "wing": "Publishing & Governance Wing",
-        "skills": ["uk-grant-and-impact", "ppie-pirit-protocol"],
-        "specialty": "Timelines, ethics, GDPR, PPIE logistics & packs",
+        "skills": ["lab-reference-library", "uk-grant-and-impact", "ppie-pirit-protocol"],
+        "specialty": "Timelines, ethics, GDPR, reference library & packs",
     },
     {
         "id": "qualitative-researcher",
@@ -93,7 +102,7 @@ SPECIALISTS: List[Dict[str, Any]] = [
         "short": "Public Health & Systematic Reviewer",
         "accent": "#14B8A6",
         "wing": "Empirical & Policy Wing",
-        "skills": ["systematic-review-protocol", "uk-grant-and-impact"],
+        "skills": ["systematic-review-protocol", "lab-reference-library", "uk-grant-and-impact"],
         "specialty": "Epidemiology, inequalities, PRISMA 2020, RoB & GRADE",
     },
     {
@@ -345,7 +354,114 @@ class LabStateEngine:
         self.sessions_path = self.data_dir / "sessions.json"
         self.meta_path = self.data_dir / "lab_meta.json"
         self._transcript_cache: Dict[str, Tuple[float, int, Dict[str, Any]]] = {}
+        self._library_cache: Optional[Tuple[str, float, int, Dict[str, Any]]] = None
         self._allowed_files: Set[str] = set()
+
+    def _load_library_snapshot(self) -> Dict[str, Any]:
+        """Read ~/.gemini/brummie-lab-library/library.json (cached by mtime & size)."""
+        env_dir = os.environ.get("BRUMMIE_LAB_LIBRARY_DIR")
+        lib_dir = Path(env_dir).expanduser().resolve() if env_dir else (Path.home() / ".gemini" / "brummie-lab-library")
+        json_path = lib_dir / "library.json"
+        empty = {
+            "dir": str(lib_dir),
+            "total": 0,
+            "verified": 0,
+            "projects": [],
+            "tags": [],
+            "entries": [],
+        }
+        if not json_path.is_file():
+            return empty
+        try:
+            st = json_path.stat()
+            if (
+                self._library_cache
+                and self._library_cache[0] == str(json_path)
+                and self._library_cache[1] == st.st_mtime
+                and self._library_cache[2] == st.st_size
+            ):
+                cached = self._library_cache[3]
+                for e in cached.get("entries", []):
+                    if e.get("pdf_path"):
+                        self._allowed_files.add(e["pdf_path"])
+                return cached
+            raw = json.loads(json_path.read_text(encoding="utf-8"))
+            raw_entries = raw.get("entries") if isinstance(raw, dict) else []
+            if not isinstance(raw_entries, list):
+                return empty
+        except Exception:
+            return empty
+
+        projects_set: Set[str] = set()
+        tags_set: Set[str] = set()
+        verified_count = 0
+        out_entries: List[Dict[str, Any]] = []
+
+        for e in raw_entries:
+            if not isinstance(e, dict):
+                continue
+            is_ver = bool(e.get("verified", False))
+            if is_ver:
+                verified_count += 1
+            e_projs = [str(p) for p in (e.get("projects") or []) if p]
+            e_tags = [str(t) for t in (e.get("tags") or []) if t]
+            projects_set.update(e_projs)
+            tags_set.update(e_tags)
+
+            pdf_valid = ""
+            raw_pdf = str(e.get("pdf_path") or "").strip()
+            if raw_pdf:
+                try:
+                    rp = Path(raw_pdf).expanduser().resolve()
+                    if rp.is_file():
+                        pdf_valid = str(rp)
+                        self._allowed_files.add(pdf_valid)
+                except Exception:
+                    pass
+
+            if _lab_lib is not None:
+                vanc = _lab_lib.format_vancouver(e)
+                apa = _lab_lib.format_apa(e)
+            else:
+                vanc = f"{e.get('title', 'Untitled')} ({e.get('year', '')})"
+                apa = vanc
+
+            out_entries.append(
+                {
+                    "citekey": str(e.get("citekey") or ""),
+                    "title": str(e.get("title") or "Untitled"),
+                    "authors": list(e.get("authors") or [])[:8],
+                    "year": str(e.get("year") or ""),
+                    "journal": str(e.get("journal_abbrev") or e.get("journal") or ""),
+                    "doi": str(e.get("doi") or ""),
+                    "pmid": str(e.get("pmid") or ""),
+                    "url": str(e.get("url") or ""),
+                    "tags": e_tags,
+                    "projects": e_projs,
+                    "verified": is_ver,
+                    "notes": _truncate(e.get("notes") or "", 220),
+                    "pdf_path": pdf_valid,
+                    "added_by": str(e.get("added_by") or "lab-administrator"),
+                    "vancouver": vanc,
+                    "apa": apa,
+                }
+            )
+
+        out_entries.sort(key=lambda x: (x["year"] or "0000", x["citekey"]), reverse=True)
+        snap = {
+            "dir": str(lib_dir),
+            "total": len(out_entries),
+            "verified": verified_count,
+            "projects": sorted(projects_set),
+            "tags": sorted(tags_set),
+            "entries": out_entries[:250],
+        }
+        try:
+            st = json_path.stat()
+            self._library_cache = (str(json_path), st.st_mtime, st.st_size, snap)
+        except Exception:
+            pass
+        return snap
 
     def load_meta(self) -> Dict[str, Any]:
         if self.meta_path.exists():
@@ -426,6 +542,7 @@ class LabStateEngine:
         subagents: Dict[str, Dict[str, Any]] = {}
         replies: List[Dict[str, Any]] = []
         written_files: List[str] = []
+        library_ops: List[Dict[str, Any]] = []
         pending_invokes: List[Dict[str, Any]] = []
         title = ""
 
@@ -480,6 +597,13 @@ class LabStateEngine:
                                 cmd = str(_unwrap_arg(targs.get("CommandLine") or "") or "")
                                 for fm in ABS_FILE_RE.findall(cmd):
                                     written_files.append(fm)
+                                if "lab_library.py" in cmd:
+                                    op_m = re.search(
+                                        r"lab_library\.py\S*\s+(?:--library-dir\s+\S+\s+)?(add|import-mendeley|search|cite|verify|audit|init|stats)",
+                                        cmd,
+                                    )
+                                    op = op_m.group(1) if op_m else "search"
+                                    library_ops.append({"id": f"tr-lib-{idx}-{len(library_ops)}", "ts": ts, "op": op})
                             elif tc_name == "send_message":
                                 mtxt = str(_unwrap_arg(targs.get("Message") or targs.get("message")) or "")
                                 for fm in ABS_FILE_RE.findall(mtxt):
@@ -525,6 +649,7 @@ class LabStateEngine:
             "subagents": subagents,
             "replies": replies[-120:],
             "written_files": written_files[-120:],
+            "library_ops": library_ops[-40:],
             "title": title,
         }
         try:
@@ -922,6 +1047,20 @@ class LabStateEngine:
                 recip_label = label_for_cid(cid)
                 for wf in parsed.get("written_files", []):
                     register_file(wf, recip_desk)
+                for lop in parsed.get("library_ops", []):
+                    op = lop.get("op") or "search"
+                    is_write = op in ("add", "import-mendeley", "verify", "init")
+                    record_comm(
+                        f"{cid[:6]}-{lop['id']}",
+                        float(lop.get("ts") or 0),
+                        recip_desk if is_write else "library",
+                        recip_label if is_write else "Lab Library",
+                        "library" if is_write else recip_desk,
+                        "Lab Library" if is_write else recip_label,
+                        "library",
+                        f"Filed/verified references ({op})" if is_write else f"Queried verified references ({op})",
+                        agents_state.get(recip_desk, {}).get("model_tier") or "",
+                    )
                 for rep in parsed.get("replies", []):
                     scid = rep.get("sender_cid", "")
                     if scid not in tree_cids:
@@ -965,6 +1104,8 @@ class LabStateEngine:
             key=lambda f: (kind_rank.get(f["kind"], 5), -float(f.get("mtime", 0))),
         )[:80]
 
+        library_snap = self._load_library_snapshot()
+
         return {
             "server_time": round(now, 3),
             "active_session_id": active_session_id,
@@ -982,6 +1123,7 @@ class LabStateEngine:
             "agents": list(agents_state.values()),
             "messages": comms,
             "files": files_list,
+            "library": library_snap,
         }
 
     def open_allowed_file(self, raw_path: str, reveal: bool = False) -> Dict[str, Any]:

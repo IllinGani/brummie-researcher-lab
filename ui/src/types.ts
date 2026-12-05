@@ -25,9 +25,37 @@ export interface LabMessage {
   from_label?: string;
   to: string;
   to_label?: string;
-  kind: 'delegate' | 'message' | 'reply';
+  kind: 'delegate' | 'message' | 'reply' | 'library';
   model_tier?: string;
   text: string;
+}
+
+export interface LibraryEntry {
+  citekey: string;
+  title: string;
+  authors: string[];
+  year: string;
+  journal: string;
+  doi: string;
+  pmid: string;
+  url: string;
+  tags: string[];
+  projects: string[];
+  verified: boolean;
+  notes: string;
+  pdf_path: string;
+  added_by: string;
+  vancouver: string;
+  apa: string;
+}
+
+export interface LabLibrarySnapshot {
+  dir: string;
+  total: number;
+  verified: number;
+  projects: string[];
+  tags: string[];
+  entries: LibraryEntry[];
 }
 
 export interface LabSessionSummary {
@@ -66,6 +94,7 @@ export interface LabSnapshot {
   agents: LabAgent[];
   messages: LabMessage[];
   files?: LabFile[];
+  library?: LabLibrarySnapshot;
 }
 
 export interface AnimatedPacket {
@@ -73,7 +102,7 @@ export interface AnimatedPacket {
   fromId: string;
   toId: string;
   color: string;
-  kind: 'delegate' | 'message' | 'reply';
+  kind: 'delegate' | 'message' | 'reply' | 'library';
   label: string;
   progress: number; // 0 -> 1
   durationMs: number;

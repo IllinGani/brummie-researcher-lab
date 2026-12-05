@@ -49,12 +49,13 @@ Delegate specialist tasks to the appropriate lab subagents (running them in para
 - When citing or checking literature, verify metadata using installed literature tools (such as the **Scientific Literature** plugin skills) or flag any unverified citations clearly as `[UNVERIFIED]`.
 - Clearly separate observed results, causal identification assumptions, and speculative interpretation.
 
-## 4. Citation & Referencing Standard
+## 4. Citation & Referencing Standard (Shared Lab Library)
 
 - Supported styles: **Vancouver** (default), **APA 7th**, and **Harvard**, depending on the target journal.
 - Default to **Vancouver** unless the user or target journal specifies APA or Harvard:
   - Sequential numbering in order of first appearance in the text (superscript or bracketed consistently).
   - ICMJE / NLM journal title abbreviations; include DOIs where available.
+- **Shared Lab Reference Library**: Maintain one private verified bibliography outside the plugin repo at `~/.gemini/brummie-lab-library/` using `python3 ~/.gemini/config/plugins/brummie-researcher-lab/skills/lab-reference-library/scripts/lab_library.py` (`lab-reference-library` skill). `lab-administrator` acts as Head Librarian (importing Mendeley `.ris`/`.bib` exports, verifying DOIs/PMIDs via CrossRef/OpenAlex/PubMed, tagging by project, and deduplicating), and every specialist can query (`search`) or format (`cite`) verified references directly before drafting or auditing manuscripts (`audit`).
 - When switching styles, update both in-text citations and the reference list consistently.
 
 ## 5. Quantitative & Reproducibility Standard

@@ -173,8 +173,14 @@ export interface RenderState {
   bubbles: SpeechBubble[];
   selectedId: string | null;
   hoveredId: string | null;
+  libraryCount: number;
+  libraryHovered: boolean;
+  libraryActive: boolean;
   lightMode: boolean;
 }
+
+const LIBRARY_BOX = { x: 348, y: 7, w: 56, h: 36 };
+const LIBRARY_ANCHOR = { x: 376, y: 26 };
 
 interface CatWaypoint {
   x: number;
@@ -249,6 +255,19 @@ export class PixelLabRenderer {
       }
     }
     return bestId;
+  }
+
+  isLibraryAtClientPoint(clientX: number, clientY: number): boolean {
+    const rect = this.canvas.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return false;
+    const vx = ((clientX - rect.left) / rect.width) * VIRTUAL_W;
+    const vy = ((clientY - rect.top) / rect.height) * VIRTUAL_H;
+    return (
+      vx >= LIBRARY_BOX.x - 4 &&
+      vx <= LIBRARY_BOX.x + LIBRARY_BOX.w + 4 &&
+      vy >= LIBRARY_BOX.y - 2 &&
+      vy <= LIBRARY_BOX.y + LIBRARY_BOX.h + 4
+    );
   }
 
   isCatAtClientPoint(clientX: number, clientY: number): boolean {
@@ -495,7 +514,7 @@ export class PixelLabRenderer {
     this.updateOfficeCat(state, nowMs);
 
     // 1. Room background & pixel tile floor
-    this.drawRoom(g, t, state.lightMode);
+    this.drawRoom(g, t, state);
 
     // 1b. Subtle wing floor mats for the 3 research clusters
     this.drawWingMats(g, state.lightMode);
@@ -584,7 +603,8 @@ export class PixelLabRenderer {
     g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
   }
 
-  private drawRoom(g: CanvasRenderingContext2D, t: number, lightMode: boolean): void {
+  private drawRoom(g: CanvasRenderingContext2D, t: number, state: RenderState): void {
+    const lightMode = state.lightMode;
     const wallTop = lightMode ? '#163A56' : '#0E2438';
     const wallMid = lightMode ? '#1B4666' : '#12344D';
     const wallTrim = '#0B1928';
@@ -755,17 +775,55 @@ export class PixelLabRenderer {
     this.px(g, bx + 148, by + 18, 3, 3, Math.floor(t * 2) % 2 === 0 ? '#38BDF8' : '#1E3A5F');
     this.px(g, bx + 154, by + 18, 3, 3, '#EC4899');
 
-    // --- Right Wall: Bookshelf, Bubbling Conical Flask Bench & Tea Station ---
+    // --- Right Wall: Interactive Lab Reference Library Bookshelf + Conical Flask Bench ---
     const fx = 398;
     const fy = 12;
-    this.px(g, fx - 24, fy + 2, 26, 26, '#5C3A21');
-    this.px(g, fx - 22, fy + 4, 22, 10, '#2C1B10');
-    this.px(g, fx - 22, fy + 16, 22, 10, '#2C1B10');
-    const books = ['#38BDF8', '#F43F5E', '#FBBF24', '#14B8A6', '#EC4899', '#10B981'];
-    books.forEach((col, i) => {
-      this.px(g, fx - 21 + i * 3, fy + 6, 2, 8, col);
-      this.px(g, fx - 21 + i * 3, fy + 18, 2, 8, books[(i + 2) % books.length]);
-    });
+    const lx = LIBRARY_BOX.x;
+    const ly = LIBRARY_BOX.y;
+    const lw = LIBRARY_BOX.w;
+    const lh = LIBRARY_BOX.h;
+
+    // Warm reading-lamp aura above the Lab Library
+    const libGlow = state.libraryHovered || state.libraryActive ? 0.28 : 0.12 + 0.03 * Math.sin(t * 2.2);
+    g.save();
+    g.fillStyle = '#FBBF24';
+    g.globalAlpha = libGlow;
+    g.beginPath();
+    g.ellipse(lx + lw / 2, ly + 8, 28, 12, 0, 0, Math.PI * 2);
+    g.fill();
+    g.restore();
+
+    // Hover / active highlight frame around the clickable Library Bookshelf
+    if (state.libraryHovered || state.libraryActive) {
+      this.px(g, lx - 2, ly - 1, lw + 4, lh + 2, state.libraryActive ? '#14B8A6' : '#FBBF24');
+    }
+
+    // Oak bookcase body, cornice, and three recessed shelves
+    this.px(g, lx - 1, ly, lw + 2, 3, '#7C4D2B');
+    this.px(g, lx, ly + 2, lw, lh - 2, '#5C3A21');
+    this.px(g, lx + 3, ly + 5, lw - 6, 8, '#26160C');
+    this.px(g, lx + 3, ly + 15, lw - 6, 8, '#26160C');
+    this.px(g, lx + 3, ly + 25, lw - 6, 8, '#26160C');
+
+    // Tiny brass reading lamp perched on top of bookcase
+    this.px(g, lx + lw - 12, ly - 2, 5, 2, '#FBBF24');
+    this.px(g, lx + lw - 10, ly, 2, 2, '#D97706');
+
+    // Colourful book spines filling dynamically across 3 shelves (starter manuals + growing catalogue)
+    const spinePalette = ['#38BDF8', '#14B8A6', '#F43F5E', '#FBBF24', '#EC4899', '#10B981', '#A78BFA', '#FB923C'];
+    const totalSlots = 36; // 12 books per shelf x 3 shelves
+    const visibleBooks = Math.min(totalSlots, Math.max(8, 8 + state.libraryCount * 2));
+    for (let i = 0; i < visibleBooks; i++) {
+      const shelf = Math.floor(i / 12);
+      const slot = i % 12;
+      const bx0 = lx + 4 + slot * 4;
+      const by0 = ly + 5 + shelf * 10;
+      const bookH = 6 + ((i * 5 + shelf) % 3); // slight height variation (6-8px)
+      const col = spinePalette[(i * 3 + shelf * 2) % spinePalette.length];
+      this.px(g, bx0, by0 + (8 - bookH), 3, bookH, col);
+      // Tiny cream page/title band on spine
+      this.px(g, bx0, by0 + (8 - bookH) + 2, 3, 1, 'rgba(255,251,235,0.45)');
+    }
 
     this.px(g, fx + 12, fy + 16, 78, 14, '#334155');
     this.px(g, fx + 12, fy + 16, 78, 3, '#64748B');
@@ -1330,8 +1388,10 @@ export class PixelLabRenderer {
     t: number,
   ): void {
     for (const p of packets) {
-      const src = STATIONS[p.fromId] || STATIONS.pi;
-      const dst = STATIONS[p.toId] || STATIONS.pi;
+      const src =
+        p.fromId === 'library' ? LIBRARY_ANCHOR : STATIONS[p.fromId] || STATIONS.pi;
+      const dst =
+        p.toId === 'library' ? LIBRARY_ANCHOR : STATIONS[p.toId] || STATIONS.pi;
       const u = p.progress;
       const ease = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
 
@@ -1356,12 +1416,22 @@ export class PixelLabRenderer {
       g.globalAlpha = 0.35;
       this.px(g, ex - 2, ey - 2, 14, 12, p.color);
       g.restore();
-      this.px(g, ex, ey, 10, 8, '#0F172A');
-      this.px(g, ex + 1, ey + 1, 8, 6, '#F8FAFC');
-      this.px(g, ex + 1, ey + 1, 8, 1, p.color);
-      this.px(g, ex + 2, ey + 2, 2, 1, '#94A3B8');
-      this.px(g, ex + 6, ey + 2, 2, 1, '#94A3B8');
-      this.px(g, ex + 4, ey + 3, 2, 2, p.color);
+
+      if (p.kind === 'library') {
+        // Cute flying hardcover reference book packet
+        this.px(g, ex, ey, 9, 9, '#0F172A');
+        this.px(g, ex + 1, ey + 1, 7, 7, '#14B8A6');
+        this.px(g, ex + 1, ey + 1, 2, 7, '#0F766E');
+        this.px(g, ex + 3, ey + 2, 4, 2, '#FEF3C7');
+        this.px(g, ex + 2, ey + 7, 6, 1, '#F8FAFC');
+      } else {
+        this.px(g, ex, ey, 10, 8, '#0F172A');
+        this.px(g, ex + 1, ey + 1, 8, 6, '#F8FAFC');
+        this.px(g, ex + 1, ey + 1, 8, 1, p.color);
+        this.px(g, ex + 2, ey + 2, 2, 1, '#94A3B8');
+        this.px(g, ex + 6, ey + 2, 2, 1, '#94A3B8');
+        this.px(g, ex + 4, ey + 3, 2, 2, p.color);
+      }
     }
   }
 
@@ -1409,7 +1479,46 @@ export class PixelLabRenderer {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#F1F5F9';
-    ctx.fillText('BRUMMIE RESEARCHER LAB', 262 * sx, 16.5 * sy);
+    ctx.fillText('BRUMMIE RESEARCHER LAB', 256 * sx, 16.5 * sy);
+
+    // 1a. Crisp Lab Library plaque on the Bookshelf
+    const libPlaqueFont = Math.max(7, Math.min(9.5, Math.round(4.6 * scale)));
+    ctx.font = `700 ${libPlaqueFont}px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace`;
+    const libLabel = state.libraryCount > 0 ? `LIBRARY (${state.libraryCount})` : 'LIBRARY';
+    const lpw = Math.ceil(ctx.measureText(libLabel).width + 8);
+    const lph = Math.max(11, Math.round(libPlaqueFont + 4));
+    const lpx = Math.round(LIBRARY_ANCHOR.x * sx - lpw / 2);
+    const lpy = Math.round((LIBRARY_BOX.y + LIBRARY_BOX.h - 2) * sy);
+    ctx.fillStyle = state.libraryActive ? '#0F766E' : 'rgba(15, 23, 42, 0.92)';
+    ctx.beginPath();
+    ctx.roundRect(lpx, lpy, lpw, lph, 3);
+    ctx.fill();
+    ctx.strokeStyle = state.libraryHovered || state.libraryActive ? '#FBBF24' : 'rgba(251, 191, 36, 0.5)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = '#FEF3C7';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(libLabel, lpx + lpw / 2, lpy + lph / 2 + 0.5);
+
+    if (state.libraryHovered) {
+      const tipFont = Math.max(8.5, Math.min(11, Math.round(5.6 * scale)));
+      ctx.font = `600 ${tipFont}px -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif`;
+      const tip = `Lab Library (${state.libraryCount} refs) · Click to browse`;
+      const tw = Math.ceil(ctx.measureText(tip).width + 14);
+      const th = Math.max(16, Math.round(tipFont + 7));
+      const tx = Math.max(6, Math.min(cssW - tw - 6, Math.round(LIBRARY_ANCHOR.x * sx - tw / 2)));
+      const ty = Math.round((LIBRARY_BOX.y + LIBRARY_BOX.h + 11) * sy);
+      ctx.fillStyle = '#F8FAFC';
+      ctx.beginPath();
+      ctx.roundRect(tx, ty, tw, th, 5);
+      ctx.fill();
+      ctx.strokeStyle = '#0F172A';
+      ctx.lineWidth = 1.25;
+      ctx.stroke();
+      ctx.fillStyle = '#0F172A';
+      ctx.fillText(tip, tx + tw / 2, ty + th / 2 + 0.5);
+    }
 
     // 1b. Crisp Wing Name Headers tucked into each mat's top strip
     const wingFont = Math.max(7.5, Math.min(10.5, Math.round(4.9 * scale)));

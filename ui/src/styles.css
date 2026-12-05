@@ -771,3 +771,126 @@ body,
   color: #047857;
   background: rgba(16, 185, 129, 0.15);
 }
+
+/* Lab Reference Library Tab */
+.lib-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.lib-search-input {
+  width: 100%;
+  padding: 5px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--lab-border);
+  background: var(--lab-surface);
+  color: var(--lab-text);
+  font-size: 11px;
+  outline: none;
+}
+
+.lib-search-input:focus {
+  border-color: var(--lab-accent);
+}
+
+.lib-card {
+  padding: 8px 9px;
+  border-radius: 7px;
+  background: var(--lab-surface);
+  border: 1px solid var(--lab-border);
+  border-left: 3px solid #14b8a6;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.lib-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.lib-title {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--lab-text);
+  line-height: 1.32;
+}
+
+.lib-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  font-size: 10px;
+  color: var(--lab-text-muted);
+}
+
+.lib-citekey {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 9.5px;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--lab-surface-alt);
+  color: var(--lab-sky);
+}
+
+.lib-notes {
+  font-size: 10.5px;
+  color: var(--lab-text);
+  opacity: 0.85;
+  line-height: 1.35;
+}
+
+.lib-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.lib-tag {
+  font-size: 9px;
+  font-weight: 600;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(20, 184, 166, 0.14);
+  border: 1px solid rgba(20, 184, 166, 0.32);
+  color: #5eead4;
+}
+
+.lib-badge {
+  font-size: 8.5px;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 4px;
+  letter-spacing: 0.04em;
+  flex-shrink: 0;
+}
+
+.lib-badge.verified {
+  background: rgba(16, 185, 129, 0.2);
+  border: 1px solid rgba(16, 185, 129, 0.45);
+  color: #34d399;
+}
+
+.lib-badge.unverified {
+  background: rgba(245, 158, 11, 0.18);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  color: #fbbf24;
+}
+
+[data-theme='light'] .lib-tag {
+  color: #0f766e;
+  background: rgba(20, 184, 166, 0.12);
+}
+
+[data-theme='light'] .lib-badge.verified {
+  color: #047857;
+}
+
+[data-theme='light'] .lib-badge.unverified {
+  color: #b45309;
+}

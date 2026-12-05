@@ -13,8 +13,10 @@ import type {
   CompletionSparkle,
   LabAgent,
   LabFile,
+  LabLibrarySnapshot,
   LabMessage,
   LabSnapshot,
+  LibraryEntry,
   SpeechBubble,
 } from './types';
 
@@ -22,8 +24,12 @@ let snapshot: LabSnapshot = createIdleSnapshot();
 let liveSnapshot: LabSnapshot = createIdleSnapshot();
 let selectedAgentId: string = 'pi';
 let hoveredAgentId: string | null = null;
-let activeTab: 'comms' | 'files' | 'inspector' = 'comms';
+let libraryHovered = false;
+let activeTab: 'comms' | 'files' | 'library' | 'inspector' = 'comms';
 let selectedProjectFilter: string = 'all';
+let librarySearchQuery = '';
+let libraryTagFilter = 'all';
+let libraryVerifiedOnly = false;
 let selectedSessionId: string | null = null;
 let lightMode = false;
 let pollInFlight = false;
@@ -82,6 +88,7 @@ root.innerHTML = `
           <div class="tab-buttons">
             <button class="tab-btn active" id="tab-comms" type="button">Comms</button>
             <button class="tab-btn" id="tab-files" type="button">Files</button>
+            <button class="tab-btn" id="tab-library" type="button">Library</button>
             <button class="tab-btn" id="tab-inspector" type="button">Inspector</button>
           </div>
           <span class="tab-meta" id="tab-meta">0 msgs</span>
@@ -104,6 +111,7 @@ const clearBtn = document.getElementById('clear-btn') as HTMLButtonElement;
 const rosterStripEl = document.getElementById('roster-strip')!;
 const tabCommsBtn = document.getElementById('tab-comms') as HTMLButtonElement;
 const tabFilesBtn = document.getElementById('tab-files') as HTMLButtonElement;
+const tabLibraryBtn = document.getElementById('tab-library') as HTMLButtonElement;
 const tabInspectorBtn = document.getElementById('tab-inspector') as HTMLButtonElement;
 const tabMetaEl = document.getElementById('tab-meta')!;
 const panelScrollEl = document.getElementById('panel-scroll')!;
@@ -218,7 +226,7 @@ function formatTime(ts: number): string {
 
 function spawnMessageAnimation(msg: LabMessage, agentMap: Map<string, LabAgent>): void {
   const fromAgent = agentMap.get(msg.from);
-  const color = fromAgent?.accent || '#38BDF8';
+  const color = msg.kind === 'library' ? '#14B8A6' : fromAgent?.accent || '#38BDF8';
   const now = performance.now();
 
   if (msg.from !== msg.to) {
@@ -235,21 +243,25 @@ function spawnMessageAnimation(msg: LabMessage, agentMap: Map<string, LabAgent>)
     });
   }
 
-  // Pop a short pixel speech bubble on sender immediately
-  const toLabel = msg.to_label || agentMap.get(msg.to)?.short || msg.to;
-  const shortBubble =
-    msg.kind === 'delegate'
-      ? `Briefing ${toLabel}`
-      : msg.kind === 'reply'
-        ? `Sent report to PI`
-        : `Messaged ${toLabel}`;
+  // Pop a short pixel speech bubble on sender (when sender is a station desk)
+  if (msg.from !== 'library') {
+    const toLabel = msg.to === 'library' ? 'Lab Library' : msg.to_label || agentMap.get(msg.to)?.short || msg.to;
+    const shortBubble =
+      msg.kind === 'library'
+        ? `Filed in Library`
+        : msg.kind === 'delegate'
+          ? `Briefing ${toLabel}`
+          : msg.kind === 'reply'
+            ? `Sent report to PI`
+            : `Messaged ${toLabel}`;
 
-  bubbles.push({
-    agentId: msg.from,
-    text: shortBubble,
-    color,
-    expiresAt: now + 2600,
-  });
+    bubbles.push({
+      agentId: msg.from,
+      text: shortBubble,
+      color,
+      expiresAt: now + 2600,
+    });
+  }
 }
 
 const LEGACY_ID_MAP: Record<string, string> = {
@@ -449,17 +461,26 @@ function renderChrome(): void {
     .join('');
 
   const files = snapshot.files || [];
+  const libTotal = snapshot.library?.total || 0;
   tabFilesBtn.textContent = files.length > 0 ? `Files (${files.length})` : 'Files';
+  tabLibraryBtn.textContent = libTotal > 0 ? `Library (${libTotal})` : 'Library';
   tabMetaEl.textContent =
-    activeTab === 'files' ? `${files.length} files` : `${snapshot.messages.length} comms`;
+    activeTab === 'files'
+      ? `${files.length} files`
+      : activeTab === 'library'
+        ? `${snapshot.library?.verified || 0}/${libTotal} verified`
+        : `${snapshot.messages.length} comms`;
   tabCommsBtn.classList.toggle('active', activeTab === 'comms');
   tabFilesBtn.classList.toggle('active', activeTab === 'files');
+  tabLibraryBtn.classList.toggle('active', activeTab === 'library');
   tabInspectorBtn.classList.toggle('active', activeTab === 'inspector');
 
   if (activeTab === 'comms') {
     renderCommsFeed(agentMap);
   } else if (activeTab === 'files') {
     renderFilesList(files);
+  } else if (activeTab === 'library') {
+    renderLibraryPanel(snapshot.library);
   } else {
     renderInspector(agentMap);
   }
@@ -573,6 +594,141 @@ function renderFilesList(files: LabFile[]): void {
   panelScrollEl.innerHTML = `${filterBar}${visibleFiles.map((f) => renderFileCard(f)).join('')}`;
 }
 
+async function copyCitationText(text: string, label: string): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(text);
+    showToast(`Copied ${label} citation`);
+  } catch {
+    // Fallback textarea copy inside sandboxed iframes
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try {
+      document.execCommand('copy');
+      showToast(`Copied ${label} citation`);
+    } catch {
+      showToast('Could not copy to clipboard');
+    }
+    document.body.removeChild(ta);
+  }
+}
+
+function renderLibraryCard(e: LibraryEntry): string {
+  const firstAuth = e.authors.length
+    ? e.authors.length > 2
+      ? `${e.authors[0]} et al.`
+      : e.authors.join(' & ')
+    : 'Unknown author';
+  const tags = [...(e.projects || []), ...(e.tags || [])];
+  const tagsHtml = tags.length
+    ? `<div class="lib-tags">${tags
+        .slice(0, 6)
+        .map((t) => `<span class="lib-tag">${escapeHtml(t)}</span>`)
+        .join('')}</div>`
+    : '';
+  const badge = e.verified
+    ? '<span class="lib-badge verified">VERIFIED</span>'
+    : '<span class="lib-badge unverified">CHECK</span>';
+  return `<div class="lib-card">
+    <div class="lib-card-top">
+      <div class="lib-title">${escapeHtml(e.title)}</div>
+      ${badge}
+    </div>
+    <div class="lib-meta">
+      <span>${escapeHtml(firstAuth)}</span>
+      ${e.year ? `<span>· ${escapeHtml(e.year)}</span>` : ''}
+      ${e.journal ? `<span>· <em>${escapeHtml(e.journal)}</em></span>` : ''}
+      <span class="lib-citekey">@${escapeHtml(e.citekey)}</span>
+    </div>
+    ${e.notes ? `<div class="lib-notes">${escapeHtml(e.notes)}</div>` : ''}
+    ${tagsHtml}
+    <div class="file-actions">
+      <button class="btn-sm primary" type="button" data-copy-vancouver="${escapeHtml(e.citekey)}">Copy Vancouver</button>
+      <button class="btn-sm" type="button" data-copy-apa="${escapeHtml(e.citekey)}">Copy APA</button>
+      ${e.pdf_path ? `<button class="btn-sm" type="button" data-open-path="${escapeHtml(e.pdf_path)}">Open PDF</button>` : ''}
+    </div>
+  </div>`;
+}
+
+function renderLibraryPanel(lib?: LabLibrarySnapshot): void {
+  const entries = lib?.entries || [];
+  if (entries.length === 0) {
+    panelScrollEl.innerHTML = `
+      <div class="empty-state">
+        <p><strong>Your shared Lab Reference Library is ready.</strong></p>
+        <p>Export your Mendeley library as <code>.ris</code> or <code>.bib</code> and ask the <strong>Lab Administrator</strong> to import, tag, and verify it into <code>~/.gemini/brummie-lab-library/</code>.</p>
+        <p>Every specialist in the lab will then search and cite verified papers from this bookshelf automatically.</p>
+      </div>
+    `;
+    return;
+  }
+
+  const allFacets = Array.from(new Set([...(lib?.projects || []), ...(lib?.tags || [])])).slice(0, 12);
+  if (libraryTagFilter !== 'all' && !allFacets.includes(libraryTagFilter)) {
+    libraryTagFilter = 'all';
+  }
+
+  const q = librarySearchQuery.trim().toLowerCase();
+  const filtered = entries.filter((e) => {
+    if (libraryVerifiedOnly && !e.verified) return false;
+    if (
+      libraryTagFilter !== 'all' &&
+      !(e.projects || []).includes(libraryTagFilter) &&
+      !(e.tags || []).includes(libraryTagFilter)
+    ) {
+      return false;
+    }
+    if (q) {
+      const hay = `${e.citekey} ${e.title} ${e.authors.join(' ')} ${e.journal} ${e.year} ${e.doi} ${e.notes} ${(e.tags || []).join(' ')} ${(e.projects || []).join(' ')}`.toLowerCase();
+      return q.split(/\s+/).every((tok) => hay.includes(tok));
+    }
+    return true;
+  });
+
+  const facetBar = `
+    <div class="lib-controls">
+      <input class="lib-search-input" id="lib-search-input" type="search" placeholder="Search title, author, tag, @citekey…" value="${escapeHtml(librarySearchQuery)}" />
+      <div class="project-filter-bar">
+        <button class="project-pill ${libraryTagFilter === 'all' && !libraryVerifiedOnly ? 'active' : ''}" type="button" data-lib-tag="all">All (${entries.length})</button>
+        <button class="project-pill ${libraryVerifiedOnly ? 'active' : ''}" type="button" data-lib-verified="toggle">Verified (${lib?.verified || 0})</button>
+        ${allFacets
+          .map(
+            (t) =>
+              `<button class="project-pill ${libraryTagFilter === t ? 'active' : ''}" type="button" data-lib-tag="${escapeHtml(t)}">${escapeHtml(t)}</button>`,
+          )
+          .join('')}
+      </div>
+    </div>
+  `;
+
+  const bodyHtml =
+    filtered.length > 0
+      ? filtered.map((e) => renderLibraryCard(e)).join('')
+      : `<div class="empty-state"><p>No references match that filter.</p></div>`;
+
+  // Preserve search focus & cursor if user is actively typing
+  const hadFocus = document.activeElement?.id === 'lib-search-input';
+  const selStart = hadFocus ? (document.activeElement as HTMLInputElement).selectionStart : null;
+
+  panelScrollEl.innerHTML = `${facetBar}${bodyHtml}`;
+  tabMetaEl.textContent = `${filtered.length}/${entries.length} refs`;
+
+  const input = document.getElementById('lib-search-input') as HTMLInputElement | null;
+  if (input) {
+    input.addEventListener('input', () => {
+      librarySearchQuery = input.value;
+      renderLibraryPanel(snapshot.library);
+    });
+    if (hadFocus) {
+      input.focus();
+      if (selStart !== null) input.setSelectionRange(selStart, selStart);
+    }
+  }
+}
+
 function formatRouteName(
   agentMap: Map<string, LabAgent>,
   deskId: string,
@@ -610,14 +766,28 @@ function renderCommsFeed(agentMap: Map<string, LabAgent>): void {
       const fromName = formatRouteName(agentMap, m.from, m.from_label);
       const toName = formatRouteName(agentMap, m.to, m.to_label);
       const kindLabel =
-        m.kind === 'delegate' ? 'Brief' : m.kind === 'reply' ? 'Report' : 'Msg';
+        m.kind === 'library'
+          ? 'Library'
+          : m.kind === 'delegate'
+            ? 'Brief'
+            : m.kind === 'reply'
+              ? 'Report'
+              : 'Msg';
       const tierHtml = renderModelBadge(m.model_tier);
-      return `<div class="comm-card" style="--comm-accent:${accent}">
+      const fromHtml =
+        m.from === 'library'
+          ? `<button class="inline-agent-btn" type="button" data-open-library="1" style="color:#14B8A6">Lab Library</button>`
+          : `<button class="inline-agent-btn" type="button" data-inspect-agent="${escapeHtml(m.from)}" style="color:${accent}">${escapeHtml(fromName)}</button>`;
+      const toHtml =
+        m.to === 'library'
+          ? `<button class="inline-agent-btn" type="button" data-open-library="1" style="color:#14B8A6">Lab Library</button>`
+          : `<button class="inline-agent-btn" type="button" data-inspect-agent="${escapeHtml(m.to)}">${escapeHtml(toName)}</button>`;
+      return `<div class="comm-card" style="--comm-accent:${m.kind === 'library' ? '#14B8A6' : accent}">
         <div class="comm-head">
           <span class="comm-route">
-            <button class="inline-agent-btn" type="button" data-inspect-agent="${escapeHtml(m.from)}" style="color:${accent}">${escapeHtml(fromName)}</button>
+            ${fromHtml}
             <span>→</span>
-            <button class="inline-agent-btn" type="button" data-inspect-agent="${escapeHtml(m.to)}">${escapeHtml(toName)}</button>
+            ${toHtml}
             <span class="comm-tag">${kindLabel}</span>
             ${tierHtml}
           </span>
@@ -732,19 +902,27 @@ function renderInspector(agentMap: Map<string, LabAgent>): void {
 // Canvas interactions
 canvasEl.addEventListener('mousemove', (ev) => {
   const overCat = renderer.isCatAtClientPoint(ev.clientX, ev.clientY);
-  const hit = overCat ? null : renderer.getAgentAtClientPoint(ev.clientX, ev.clientY);
+  const overLib = !overCat && renderer.isLibraryAtClientPoint(ev.clientX, ev.clientY);
+  const hit = overCat || overLib ? null : renderer.getAgentAtClientPoint(ev.clientX, ev.clientY);
+  libraryHovered = overLib;
   hoveredAgentId = hit;
-  canvasEl.style.cursor = overCat || hit ? 'pointer' : 'default';
+  canvasEl.style.cursor = overCat || overLib || hit ? 'pointer' : 'default';
 });
 
 canvasEl.addEventListener('mouseleave', () => {
   hoveredAgentId = null;
+  libraryHovered = false;
 });
 
 canvasEl.addEventListener('click', (ev) => {
   if (renderer.isCatAtClientPoint(ev.clientX, ev.clientY)) {
     const purr = renderer.petCat(performance.now());
     showToast(`Lab cat: ${purr}`);
+    return;
+  }
+  if (renderer.isLibraryAtClientPoint(ev.clientX, ev.clientY)) {
+    activeTab = 'library';
+    renderChrome();
     return;
   }
   const hit = renderer.getAgentAtClientPoint(ev.clientX, ev.clientY);
@@ -776,12 +954,48 @@ tabFilesBtn.addEventListener('click', () => {
   renderChrome();
 });
 
+tabLibraryBtn.addEventListener('click', () => {
+  activeTab = 'library';
+  renderChrome();
+});
+
 tabInspectorBtn.addEventListener('click', () => {
   activeTab = 'inspector';
   renderChrome();
 });
 
 panelScrollEl.addEventListener('click', (ev) => {
+  const openLibBtn = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-open-library]');
+  if (openLibBtn) {
+    activeTab = 'library';
+    renderChrome();
+    return;
+  }
+  const libTagBtn = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-lib-tag]');
+  if (libTagBtn?.dataset.libTag) {
+    libraryTagFilter = libTagBtn.dataset.libTag;
+    if (libraryTagFilter === 'all') libraryVerifiedOnly = false;
+    renderLibraryPanel(snapshot.library);
+    return;
+  }
+  const libVerBtn = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-lib-verified]');
+  if (libVerBtn) {
+    libraryVerifiedOnly = !libraryVerifiedOnly;
+    renderLibraryPanel(snapshot.library);
+    return;
+  }
+  const copyVancBtn = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-copy-vancouver]');
+  if (copyVancBtn?.dataset.copyVancouver) {
+    const entry = (snapshot.library?.entries || []).find((e) => e.citekey === copyVancBtn.dataset.copyVancouver);
+    if (entry) void copyCitationText(entry.vancouver, 'Vancouver');
+    return;
+  }
+  const copyApaBtn = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-copy-apa]');
+  if (copyApaBtn?.dataset.copyApa) {
+    const entry = (snapshot.library?.entries || []).find((e) => e.citekey === copyApaBtn.dataset.copyApa);
+    if (entry) void copyCitationText(entry.apa, 'APA');
+    return;
+  }
   const filterBtn = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-project-filter]');
   if (filterBtn?.dataset.projectFilter) {
     selectedProjectFilter = filterBtn.dataset.projectFilter;
@@ -1028,6 +1242,9 @@ function tick(nowMs: number): void {
       bubbles,
       selectedId: selectedAgentId,
       hoveredId: hoveredAgentId,
+      libraryCount: snapshot.library?.total || 0,
+      libraryHovered,
+      libraryActive: activeTab === 'library',
       lightMode,
     },
     nowMs,
@@ -1038,7 +1255,7 @@ function tick(nowMs: number): void {
 requestAnimationFrame(tick);
 
 // --- MCP Apps Host Connection ---
-const app = new App({ name: 'Brummie Researcher Lab', version: '1.4.0' }, {});
+const app = new App({ name: 'Brummie Researcher Lab', version: '1.5.0' }, {});
 
 function applyHostContext(ctx: ReturnType<App['getHostContext']>): void {
   if (!ctx) return;
