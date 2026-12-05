@@ -44,9 +44,18 @@ Always declare package versions, set a fixed random seed (`np.random.seed` / `se
    - Check linearity (splines/residuals), multicollinearity (VIF), proportional hazards (Schoenfeld test), overdispersion, and influential outliers.
    - Run pre-specified sensitivity analyses (e.g., Multiple Imputation [MICE] vs complete case, alternative covariate sets, E-value for unmeasured confounding, subgroup interactions).
 
-## 4. Stack-Specific Word (`.docx`) Export
+## 4. Bundled Zero-Dependency Toolkits & Word (`.docx`) Export
 
-- **Python (Primary)**: Export formatted tables using `python-docx` (three-line academic style, aligned decimals, footnotes) and save figures at `dpi=300`.
+Two reusable zero-dependency Python 3 scripts are bundled inside this skill (`skills/quant-stats-pipeline/scripts/`) for instant, reproducible Word export:
+
+- **Online Survey QA Audit (`scripts/survey_qa_audit.py`)**: Computes quality cascades (reCAPTCHA, duplicate flags, completion, eligibility), trusted-cohort 5th-percentile completion-time calibration, channel-stratified speeder tables, subgroup quota gaps, and paired sensitivity analyses (with vs without speed-flagged records), exporting directly to Markdown and `.docx`:
+  ```bash
+  python3 ~/.gemini/config/plugins/brummie-researcher-lab/skills/quant-stats-pipeline/scripts/survey_qa_audit.py survey.csv --output-md survey_qa.md --output-docx survey_qa.docx --trusted-channel Gamban
+  ```
+- **Publication Table 1 Builder (`scripts/table1_to_docx.py`)**: Computes baseline Table 1 (`mean (SD)`, `median (IQR)` for `--skewed`, categorical `n (%)`, explicit missingness, two-group SMDs, and p-values) and exports directly to three-line academic Word (`.docx`):
+  ```bash
+  python3 ~/.gemini/config/plugins/brummie-researcher-lab/skills/quant-stats-pipeline/scripts/table1_to_docx.py cohort.csv --group-col exposed --continuous age,imd_score --skewed imd_score --categorical sex,ethnicity --output-md table1.md --output-docx table1.docx
+  ```
 - **Stata**: Use clean `.do` headers (`version 18`, `clear all`, `set more off`) and export directly to Word via `putdocx` or `esttab ... using table.rtf`.
 - **R**: Export clean Word tables with `gtsummary::as_flex_table()` + `flextable::save_as_docx()`.
 

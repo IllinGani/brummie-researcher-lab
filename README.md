@@ -52,22 +52,29 @@ The plugin ships with a built-in 2D pixel-art animated lab visualiser powered by
 
 ---
 
-## Included Lab SOP Skills (11 Methodological Workflows)
+## Included Lab SOP Skills (12 Methodological Workflows)
 
 Skills load automatically on demand (progressive disclosure):
 
-- **`lab-reference-library`** — Shared personal reference library (`~/.gemini/brummie-lab-library/`, kept safely outside GitHub) curated by the Lab Administrator and searchable by every specialist, featuring a zero-dependency CLI (`scripts/lab_library.py`) with Mendeley `.ris` and `.bib` import, live CrossRef/OpenAlex/PubMed verification, Vancouver/APA/Harvard formatting, and draft citation auditing.
-
-- **`word-manuscript-prep`** — Word `.docx` manuscript formatting, publication tables, Track Changes revision tables, Vancouver / APA / Harvard referencing, plus a bundled zero-dependency instant Markdown-to-Word converter (`scripts/md_to_academic_docx.py`).
+- **`lab-reference-library`** — Shared personal reference library (`~/.gemini/brummie-lab-library/`, kept safely outside GitHub) curated by the Lab Administrator and searchable by every specialist, featuring a zero-dependency CLI (`scripts/lab_library.py`) with Mendeley `.ris` and `.bib` import, relevance-ranked prefix search, live CrossRef/OpenAlex/PubMed verification, Vancouver/APA/Harvard formatting, and draft citation auditing.
+- **`word-manuscript-prep`** — Word `.docx` manuscript formatting, publication tables, Track Changes revision tables, Vancouver / APA / Harvard referencing, plus a bundled zero-dependency instant Markdown-to-Word converter (`scripts/md_to_academic_docx.py`) and automated Pre-Flight Quality Gate (`scripts/preflight_check.py`: body word caps, UK English, zero em-dashes/placeholders, PII check, and Lab Library citation audit).
+- **`research-workspace-icm`** — ICM-inspired multi-session project workspace scaffolding and cold-start Walk Test (`scripts/init_research_workspace.py`) owned by the Lab Administrator for PhD chapters, systematic reviews, and multi-week grant bids.
 - **`scientific-figure-generator`** — Publication-grade scientific plotting (Python/R/Stata), PRISMA/STROBE/RoB diagrams, causal DAGs, colourblind-safe styling, visual QA, plus a bundled matplotlib house-style module (`scripts/brummie_plot_theme.py`).
 - **`ppie-pirit-protocol`** — End-to-end PPIE workflow using the PIRIT toolkit (Planning Tool & Tracking Tool), NIHR UK Standards for Public Involvement, trauma-informed safeguarding, NIHR Payment Guidance, and GRIPP2 reporting.
 - **`mixed-methods-triangulation`** — Quantitative + qualitative integration workflow covering Creswell & Plano Clark designs, Pillar Integration Process (PIP), convergence/complementarity/silence/dissonance matrices, Joint Display tables, and GRAMMS/MMAT reporting.
 - **`uk-grant-and-impact`** — UK grant, fellowship, and evaluation tender SOP tailored to **NIHR**, **UKRI** (R4RI narrative CVs), **Wellcome** (research environment & outputs plans), and **UK charities & trusts** (YEF, Health Foundation, Nuffield, JRF, GambleAware).
 - **`systematic-review-protocol`** — End-to-end PRISMA 2020 search, screening, extraction, risk-of-bias, and GRADE synthesis workflow.
 - **`qualitative-analysis-sop`** — Braun & Clarke Reflexive Thematic Analysis and Framework Analysis procedures with COREQ/SRQR compliance.
-- **`quant-stats-pipeline`** — Reproducible quantitative & biostatistical workflow across Python (primary), Stata, and R.
+- **`quant-stats-pipeline`** — Reproducible quantitative & biostatistical workflow across Python (primary), Stata, and R, plus bundled zero-dependency **Online Survey QA Audit** (`scripts/survey_qa_audit.py`) and **Publication Table 1 to Word** (`scripts/table1_to_docx.py`) scripts.
 - **`policy-impact-evaluation`** — Quasi-experimental causal inference (DiD, staggered DiD, PSM & PSM-DiD, Synthetic Control, IV, RDD) and HM Treasury Green/Magenta Book public policy CBA in Python, Stata, and R.
 - **`peer-review-and-rebuttal`** — Structured critical appraisal and diplomatic Response-to-Reviewers table builder.
+
+---
+
+## Reusable Multi-Agent Pipelines & Automated Verification
+
+- **One-command `run_workflow` scripts (`workflows/`)**: Ready-to-run Python orchestration pipelines for **Grant Bid Sprints** (`workflows/grant_bid_sprint.py`), **1-Page Academic Commentaries / Policy Briefs** (`workflows/commentary_brief_pipeline.py`), and **Pre-Submission Manuscript Audits** (`workflows/manuscript_pre_submission_audit.py`).
+- **Permanent regression test suite & GitHub Actions CI**: Run `python3 tests/run_all.py` anytime (and automatically on every push via `.github/workflows/ci.yml`) to verify all JSON configs, 10-agent roster sync, 12 skills, Python 3.9 syntax, `.docx` + Pre-Flight gate, Mendeley library import/search, Survey QA, Table 1, ICM Walk Test, hook/MCP Files detection, and UI CSP integrity.
 
 ---
 

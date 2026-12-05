@@ -1,0 +1,256 @@
+#!/usr/bin/env python3
+"""Zero-dependency Pre-Flight Quality Gate for Brummie Researcher Lab manuscripts & bids.
+
+Checks a Markdown (.md) or Word (.docx) draft before submission or .docx export for:
+  1. Body word count (excluding title, headings, tables, and References) against --max-words
+  2. Formatting hygiene: zero em-dashes, zero horizontal dividers, zero unflagged placeholders
+  3. British English consistency (flags common US spellings unless --us-english is set)
+  4. Shared Lab Reference Library citation verification (0 unverified / missing citations)
+  5. Basic confidentiality / PII hygiene (raw emails, UK mobile numbers, optional --forbidden terms)
+"""
+
+from __future__ import annotations
+
+import argparse
+import re
+import sys
+import xml.etree.ElementTree as ET
+import zipfile
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+PLUGIN_ROOT = SCRIPT_DIR.parent.parent.parent
+LIB_SCRIPTS = PLUGIN_ROOT / "skills" / "lab-reference-library" / "scripts"
+if str(LIB_SCRIPTS) not in sys.path:
+    sys.path.insert(0, str(LIB_SCRIPTS))
+
+try:
+    import lab_library as _lab_lib  # type: ignore[import-not-found]
+except Exception:
+    _lab_lib = None
+
+US_TO_UK = {
+    "analyze": "analyse",
+    "analyzed": "analysed",
+    "analyzing": "analysing",
+    "organization": "organisation",
+    "organizations": "organisations",
+    "organizational": "organisational",
+    "behavior": "behaviour",
+    "behaviors": "behaviours",
+    "behavioral": "behavioural",
+    "summarize": "summarise",
+    "summarized": "summarised",
+    "summarizing": "summarising",
+    "optimize": "optimise",
+    "optimized": "optimised",
+    "optimizing": "optimising",
+    "utilize": "utilise",
+    "utilized": "utilised",
+    "randomized": "randomised",
+    "standardized": "standardised",
+    "prioritize": "prioritise",
+    "prioritized": "prioritised",
+    "color": "colour",
+    "colors": "colours",
+    "center": "centre",
+    "centers": "centres",
+    "pediatric": "paediatric",
+    "anemia": "anaemia",
+    "anonymized": "anonymised",
+    "marginalized": "marginalised",
+}
+
+PLACEHOLDER_RE = re.compile(r"\[(TBD|TODO|INSERT[^\]]*|CONFIRM[^\]]*|PLACEHOLDER[^\]]*|UNVERIFIED)\]", re.IGNORECASE)
+EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b")
+UK_MOBILE_RE = re.compile(r"(?:\+44\s?7\d{3}|\b07\d{3})[\s\-]?\d{3}[\s\-]?\d{3}\b")
+HR_RE = re.compile(r"^\s*([-*_])\1{2,}\s*$", re.MULTILINE)
+
+
+def _read_text(path: Path) -> str:
+    if path.suffix.lower() == ".docx":
+        with zipfile.ZipFile(path, "r") as zf:
+            root = ET.fromstring(zf.read("word/document.xml"))
+        paras = []
+        for p in root.iter():
+            if p.tag.endswith("}p"):
+                txt = "".join(t.text or "" for t in p.iter() if t.tag.endswith("}t"))
+                if txt.strip():
+                    paras.append(txt)
+        return "\n\n".join(paras)
+    return path.read_text(encoding="utf-8", errors="replace")
+
+
+def extract_body_prose(text: str) -> str:
+    """Extract body paragraphs excluding title, headings, tables, boxes, and References."""
+    cut = re.split(r"(?im)^#{1,3}\s+(?:references|bibliography)\b", text, maxsplit=1)[0]
+    lines: List[str] = []
+    in_code = False
+    for raw in cut.splitlines():
+        s = raw.strip()
+        if s.startswith("```"):
+            in_code = not in_code
+            continue
+        if in_code or not s:
+            continue
+        if s.startswith("#") or s.startswith("|") or HR_RE.match(s):
+            continue
+        if re.match(r"^\*?(?:note|source|table|box|figure)\s*[\d.:]", s, re.IGNORECASE):
+            continue
+        lines.append(s)
+    return " ".join(lines)
+
+
+def run_preflight(
+    path: Path,
+    max_words: Optional[int] = None,
+    us_english: bool = False,
+    check_library: bool = True,
+    library_dir: Optional[str] = None,
+    forbidden: Optional[List[str]] = None,
+) -> Dict[str, Any]:
+    raw = _read_text(path)
+    body = extract_body_prose(raw)
+    body_words = len(body.split())
+
+    errors: List[str] = []
+    warnings: List[str] = []
+
+    if max_words is not None and body_words > max_words:
+        errors.append(f"Body word count ({body_words}) exceeds --max-words limit ({max_words}).")
+
+    em_count = raw.count("\u2014")
+    if em_count:
+        errors.append(f"Found {em_count} em-dash character(s) (—); replace with commas, colons, or parentheses.")
+
+    if path.suffix.lower() != ".docx":
+        hrs = HR_RE.findall(raw)
+        if hrs:
+            warnings.append(f"Found {len(hrs)} horizontal divider(s) (---); remove for clean Word/Notion paste.")
+
+    placeholders = sorted(set(m.group(0) for m in PLACEHOLDER_RE.finditer(raw)))
+    if placeholders:
+        errors.append(f"Unresolved placeholder(s): {', '.join(placeholders[:8])}")
+
+    if not us_english:
+        # Check body prose (excluding Reference titles/DOIs which may quote US journals verbatim)
+        us_hits: List[str] = []
+        for us, uk in US_TO_UK.items():
+            if re.search(rf"\b{us}\b", body, re.IGNORECASE):
+                us_hits.append(f"{us} -> {uk}")
+        if us_hits:
+            warnings.append(f"Potential US English spelling(s) in body prose: {', '.join(us_hits[:10])}")
+
+    emails = EMAIL_RE.findall(body)
+    mobiles = UK_MOBILE_RE.findall(body)
+    if emails:
+        warnings.append(f"Raw email address(es) found in body prose: {', '.join(sorted(set(emails))[:5])}")
+    if mobiles:
+        errors.append("Potential UK mobile phone number detected in body prose.")
+
+    for term in forbidden or []:
+        t = term.strip()
+        if t and re.search(rf"\b{re.escape(t)}\b", raw, re.IGNORECASE):
+            errors.append(f"Confidential/forbidden term detected: '{t}'")
+
+    citation_summary: Dict[str, int] = {"matched": 0, "unverified": 0, "missing": 0}
+    if check_library and _lab_lib is not None:
+        lib_path = _lab_lib.resolve_library_dir(library_dir)
+        if (lib_path / "library.json").is_file():
+            lib = _lab_lib.LabLibrary(lib_path)
+            data = lib.load()
+            entries = data.get("entries") or []
+            by_key = {e["citekey"].lower(): e for e in entries if e.get("citekey")}
+            by_doi = {_lab_lib._normalize_doi(e.get("doi") or "").lower(): e for e in entries if e.get("doi")}
+
+            found_keys = sorted(set(re.findall(r"@([a-zA-Z0-9_\-]+)", raw)))
+            found_dois = sorted(
+                set(_lab_lib._normalize_doi(d) for d in re.findall(r"\b10\.\d{4,9}/[^\s\"<>]+", raw))
+            )
+            missing_items: List[str] = []
+            unver_items: List[str] = []
+
+            for k in found_keys:
+                hit = by_key.get(k.lower())
+                if hit:
+                    citation_summary["matched"] += 1
+                    if not hit.get("verified"):
+                        citation_summary["unverified"] += 1
+                        unver_items.append(f"@{k}")
+                else:
+                    citation_summary["missing"] += 1
+                    missing_items.append(f"@{k}")
+
+            for d in found_dois:
+                hit = by_doi.get(d.lower())
+                if hit:
+                    citation_summary["matched"] += 1
+                    if not hit.get("verified"):
+                        citation_summary["unverified"] += 1
+                        unver_items.append(f"doi:{d}")
+                else:
+                    citation_summary["missing"] += 1
+                    missing_items.append(f"doi:{d}")
+
+            if unver_items:
+                warnings.append(f"Unverified library citation(s): {', '.join(unver_items[:8])}")
+            if missing_items:
+                warnings.append(f"Citation(s) not yet filed in Lab Library: {', '.join(missing_items[:8])}")
+
+    return {
+        "file": str(path),
+        "body_words": body_words,
+        "max_words": max_words,
+        "citations": citation_summary,
+        "errors": errors,
+        "warnings": warnings,
+        "ok": len(errors) == 0,
+    }
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    parser = argparse.ArgumentParser(description="Pre-flight quality gate for academic drafts (.md or .docx)")
+    parser.add_argument("draft", help="Path to Markdown or Word draft")
+    parser.add_argument("--max-words", type=int, help="Maximum allowed body prose word count")
+    parser.add_argument("--us-english", action="store_true", help="Disable British English spelling check")
+    parser.add_argument("--no-library-check", action="store_true", help="Skip Lab Reference Library check")
+    parser.add_argument("--library-dir", help="Optional override path to Lab Reference Library")
+    parser.add_argument("--forbidden", default="", help="Comma-separated confidential terms/names to block")
+    parser.add_argument("--strict", action="store_true", help="Fail (exit 2) on warnings as well as errors")
+    args = parser.parse_args(argv)
+
+    p = Path(args.draft).expanduser().resolve()
+    if not p.is_file():
+        print(f"Draft not found: {p}", file=sys.stderr)
+        return 2
+
+    forbidden = [x.strip() for x in args.forbidden.split(",") if x.strip()]
+    res = run_preflight(
+        p,
+        max_words=args.max_words,
+        us_english=args.us_english,
+        check_library=not args.no_library_check,
+        library_dir=args.library_dir,
+        forbidden=forbidden,
+    )
+
+    cap_txt = f" / {res['max_words']} max" if res["max_words"] else ""
+    print(f"Pre-flight report for {p.name}:")
+    print(f"  Body word count: {res['body_words']}{cap_txt}")
+    c = res["citations"]
+    print(f"  Library DOIs/keys: {c['matched']} matched, {c['unverified']} unverified, {c['missing']} missing")
+    print(f"  Errors: {len(res['errors'])} | Warnings: {len(res['warnings'])}")
+    for e in res["errors"]:
+        print(f"  [ERROR] {e}")
+    for w in res["warnings"]:
+        print(f"  [WARN]  {w}")
+
+    if res["errors"] or (args.strict and res["warnings"]):
+        return 2
+    print("PRE-FLIGHT PASSED")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

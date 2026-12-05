@@ -443,7 +443,7 @@ def _resolve_mendeley_pdf(raw_path: str) -> str:
         parsed = urllib.parse.urlparse(s)
         cand = urllib.parse.unquote(parsed.path)
         return cand if Path(cand).exists() else ""
-    # Mendeley BibTeX format: {:Users/name/file.pdf:pdf} or {:/Users/name/file.pdf:pdf}
+    # Mendeley BibTeX format: {:path/to/file.pdf:pdf} or {:/path/to/file.pdf:pdf}
     for chunk in s.split(";"):
         parts = chunk.strip().split(":")
         if len(parts) >= 2:
@@ -981,8 +981,12 @@ def cmd_search(lib: LabLibrary, args: argparse.Namespace) -> int:
     q = (args.query or "").strip().lower()
     tag_f = _normalize_tag(args.tag or "")
     proj_f = _normalize_tag(args.project or "")
+    q_tokens = [
+        tok for tok in re.findall(r"[a-z0-9]+", q)
+        if tok not in STOPWORDS and len(tok) >= 2
+    ]
 
-    matches: List[Dict[str, Any]] = []
+    scored: List[Tuple[int, float, str, Dict[str, Any]]] = []
     for e in entries:
         if args.verified_only and not e.get("verified"):
             continue
@@ -990,26 +994,67 @@ def cmd_search(lib: LabLibrary, args: argparse.Namespace) -> int:
             continue
         if proj_f and proj_f not in (e.get("projects") or []) and proj_f not in (e.get("tags") or []):
             continue
-        if q:
-            hay = " ".join(
-                [
-                    str(e.get("citekey") or ""),
-                    str(e.get("title") or ""),
-                    " ".join(e.get("authors") or []),
-                    str(e.get("journal") or ""),
-                    str(e.get("year") or ""),
-                    str(e.get("doi") or ""),
-                    " ".join(e.get("tags") or []),
-                    " ".join(e.get("projects") or []),
-                    str(e.get("notes") or ""),
-                ]
-            ).lower()
-            if not all(tok in hay for tok in q.split()):
-                continue
-        matches.append(e)
 
-    matches.sort(key=lambda x: (str(x.get("year") or "0000"), str(x.get("citekey") or "")), reverse=True)
-    matches = matches[: args.limit]
+        year_str = str(e.get("year") or "0000")
+        if not q_tokens:
+            bonus = (1.0 if e.get("verified") else 0.0) + (0.5 if e.get("pdf_path") else 0.0)
+            scored.append((1, bonus, year_str, e))
+            continue
+
+        title_toks = re.findall(r"[a-z0-9]+", str(e.get("title") or "").lower())
+        tag_toks = re.findall(
+            r"[a-z0-9]+",
+            " ".join((e.get("tags") or []) + (e.get("projects") or [])).lower(),
+        )
+        auth_toks = re.findall(
+            r"[a-z0-9]+",
+            f"{e.get('citekey') or ''} {' '.join(e.get('authors') or [])}".lower(),
+        )
+        note_toks = re.findall(r"[a-z0-9]+", str(e.get("notes") or "").lower())
+        meta_toks = re.findall(
+            r"[a-z0-9]+",
+            f"{e.get('journal') or ''} {e.get('year') or ''} {e.get('doi') or ''}".lower(),
+        )
+
+        def _has_prefix(field_toks: List[str], qt: str) -> bool:
+            stem = qt[:5] if len(qt) >= 6 else qt
+            return any(ft.startswith(stem) or qt in ft for ft in field_toks)
+
+        matched_toks = 0
+        score = 0.0
+        for qt in q_tokens:
+            hit_any = False
+            if _has_prefix(title_toks, qt):
+                score += 4.0
+                hit_any = True
+            if _has_prefix(tag_toks, qt):
+                score += 3.5
+                hit_any = True
+            if _has_prefix(auth_toks, qt):
+                score += 3.0
+                hit_any = True
+            if _has_prefix(note_toks, qt):
+                score += 2.0
+                hit_any = True
+            if _has_prefix(meta_toks, qt):
+                score += 1.5
+                hit_any = True
+            if hit_any:
+                matched_toks += 1
+
+        if matched_toks > 0:
+            if e.get("verified"):
+                score += 1.0
+            if e.get("pdf_path"):
+                score += 0.5
+            scored.append((matched_toks, score, year_str, e))
+
+    # Prefer full query-token coverage when available; otherwise return best partial matches
+    if q_tokens and any(cov == len(q_tokens) for cov, _, _, _ in scored):
+        scored = [row for row in scored if row[0] == len(q_tokens)]
+
+    scored.sort(key=lambda r: (r[0], r[1], r[2], str(r[3].get("citekey") or "")), reverse=True)
+    matches = [r[3] for r in scored[: args.limit]]
 
     if args.format == "json":
         print(json.dumps(matches, indent=2, ensure_ascii=False))

@@ -44,11 +44,12 @@ Unless specified otherwise by the user or target journal:
 ## 4. Generating `.docx` Deliverables Programmatically
 
 When the user asks for an actual `.docx` file:
-- **Bundled instant converter (preferred for speed & house style)**: Run the zero-dependency script shipped with this skill rather than writing a fresh OOXML generator from scratch:
+- **Bundled instant converter & pre-flight gate (preferred for speed & house style)**: Run the zero-dependency script shipped with this skill rather than writing a fresh OOXML generator from scratch. Pass `--preflight` (and optional `--max-words N`) to verify body word count, British English spelling, zero em-dashes/placeholders, PII hygiene, and verified Lab Library citations automatically before generating Word output:
   ```bash
   python3 ~/.gemini/config/plugins/brummie-researcher-lab/skills/word-manuscript-prep/scripts/md_to_academic_docx.py \
-    draft.md output.docx --preset brief --subtitle "Operational Brief · Date" --check-no-emdash
+    draft.md output.docx --preset brief --subtitle "Operational Brief · Date" --preflight --max-words 850
   ```
+  - You can also run `scripts/preflight_check.py draft.md --max-words 850` standalone on `.md` or `.docx` files before submission.
   - Use `--preset brief` for compact 1–2 page policy/PPIE/operational briefs (Arial 9.5 pt, 1.5 cm margins, navy `#12344D` headings, teal `#14B8A6` masthead rule, three-line tables, dynamic `Page X of Y` footer).
   - Use `--preset manuscript` for full journal manuscripts and PhD chapters (Calibri 11 pt, 1.5 spacing, 2.54 cm margins).
 - **Custom Python (`python-docx`)**: Use when complex embedded charts or journal-specific multi-section templates are required.

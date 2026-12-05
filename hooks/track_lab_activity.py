@@ -10,14 +10,36 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 import time
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any, Dict, List
 
 
 MAX_LOG_BYTES = 2 * 1024 * 1024  # 2 MiB rotation cap
 KEEP_TAIL_LINES = 600
+
+_ABS_FILE_RE = re.compile(
+    r"(?:/[A-Za-z0-9._@+\-/]+\.(?:docx|pdf|md|txt|csv|tsv|xlsx|xls|png|svg|jpg|jpeg|html|py|R|r|do|bib))(?=$|[^A-Za-z0-9_])"
+)
+_QUOTED_FILE_RE = re.compile(
+    r"[\"'`](/[^\"'`\n]+\.(?:docx|pdf|md|txt|csv|tsv|xlsx|xls|png|svg|jpg|jpeg|html|py|R|r|do|bib))[\"'`]"
+)
+_LIB_OP_RE = re.compile(
+    r"lab_library\.py\S*\s+(?:--library-dir\s+\S+\s+)?(add|import-mendeley|search|cite|verify|audit|init|stats)"
+)
+
+
+def _extract_cmd_paths(cmd: str) -> List[str]:
+    found: List[str] = []
+    for pat in (_QUOTED_FILE_RE, _ABS_FILE_RE):
+        for p in pat.findall(cmd):
+            if "/.gemini/config/plugins/" in p or "/.system_generated/" in p:
+                continue
+            if p not in found:
+                found.append(p)
+    return found[:6]
 
 
 def _truncate(text: Any, limit: int = 240) -> str:
@@ -52,8 +74,16 @@ def _extract_args_summary(tool_name: str, args: Dict[str, Any]) -> Dict[str, Any
             "conversation_ids": args.get("ConversationIds") or [],
         }
     if name == "run_command":
-        summary = args.get("toolSummary") or args.get("CommandLine") or ""
-        return {"summary": _truncate(summary, 120)}
+        cmd_line = str(args.get("CommandLine") or "")
+        summary = args.get("toolSummary") or cmd_line
+        out: Dict[str, Any] = {"summary": _truncate(summary, 120)}
+        paths = _extract_cmd_paths(cmd_line)
+        if paths:
+            out["paths"] = paths
+        if "lab_library.py" in cmd_line:
+            m = _LIB_OP_RE.search(cmd_line)
+            out["library_op"] = m.group(1) if m else "search"
+        return out
     if name in ("read_file", "write_file", "edit_file"):
         path_val = str(args.get("Path") or args.get("path") or "")
         return {

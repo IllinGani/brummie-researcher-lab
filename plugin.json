@@ -1,14 +1,14 @@
 {
   "name": "brummie-researcher-lab",
   "displayName": "Brummie Researcher Lab",
-  "version": "1.5.1",
+  "version": "1.6.0",
   "author": {
     "name": "Illin Gani (The Brummie Researcher)",
     "url": "https://illingani.co.uk"
   },
   "homepage": "https://illingani.co.uk",
   "repository": "https://github.com/IllinGani/brummie-researcher-lab",
-  "description": "A multidisciplinary research lab inspired by illingani.co.uk — 10 specialist agents, 11 methodological SOP skills (including a shared Lab Reference Library with Mendeley import, PPIE/PIRIT, Mixed Methods Triangulation, and UK Grants), instant Word (.docx) & figure toolkits, and an interactive pixel-art lab visualiser.",
+  "description": "A multidisciplinary research lab inspired by illingani.co.uk — 10 specialist agents, 12 methodological SOP skills (shared Mendeley reference library, pre-flight Word gate, survey QA & Table 1 builders, ICM project scaffolds, PPIE/PIRIT, Mixed Methods, UK Grants), 3 multi-agent workflows, automated CI tests, and an interactive pixel-art lab visualiser.",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
     "Have the economist and quantitative-statistician design a staggered Difference-in-Differences policy impact evaluation in Python and Stata",

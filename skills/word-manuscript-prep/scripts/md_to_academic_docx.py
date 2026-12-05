@@ -572,10 +572,35 @@ def main() -> None:
     parser.add_argument("--subtitle", default=None, help="Optional italic masthead subtitle line below Heading 1.")
     parser.add_argument("--footer-left", default="Brummie Researcher Lab", help="Left-aligned footer text.")
     parser.add_argument("--check-no-emdash", action="store_true", help="Exit non-zero if em-dashes are found in input.")
+    parser.add_argument("--preflight", action="store_true", help="Run full pre-flight quality gate (word count, UK English, citations, PII) before export.")
+    parser.add_argument("--max-words", type=int, default=None, help="Maximum allowed body word count (used with --preflight).")
+    parser.add_argument("--us-english", action="store_true", help="Allow US English spelling during --preflight.")
+    parser.add_argument("--forbidden", default="", help="Comma-separated confidential terms to block during --preflight.")
     args = parser.parse_args()
 
     in_path = Path(args.input_md)
     out_path = Path(args.output_docx)
+    if args.preflight:
+        script_dir = str(Path(__file__).resolve().parent)
+        if script_dir not in sys.path:
+            sys.path.insert(0, script_dir)
+        import preflight_check as pf  # type: ignore[import-not-found]
+
+        forbidden = [x.strip() for x in args.forbidden.split(",") if x.strip()]
+        res = pf.run_preflight(
+            in_path,
+            max_words=args.max_words,
+            us_english=args.us_english,
+            forbidden=forbidden,
+        )
+        print(f"Pre-flight: body_words={res['body_words']}, errors={len(res['errors'])}, warnings={len(res['warnings'])}")
+        for e in res["errors"]:
+            sys.stderr.write(f"[PREFLIGHT ERROR] {e}\n")
+        for w in res["warnings"]:
+            sys.stderr.write(f"[PREFLIGHT WARN]  {w}\n")
+        if res["errors"]:
+            sys.exit(2)
+
     md_text = in_path.read_text(encoding="utf-8")
     size, emdashes = build_docx(md_text, out_path, preset=args.preset, subtitle=args.subtitle, footer_left=args.footer_left)
     print(f"Generated {out_path} ({size} bytes, preset={args.preset}, em_dashes={emdashes})")

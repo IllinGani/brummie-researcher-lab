@@ -59,7 +59,7 @@ export function createIdleSnapshot(): LabSnapshot {
       short: 'Lab Administrator',
       accent: '#F59E0B',
       wing: 'Publishing & Governance Wing',
-      skills: ['lab-reference-library', 'uk-grant-and-impact', 'ppie-pirit-protocol'],
+      skills: ['lab-reference-library', 'research-workspace-icm', 'uk-grant-and-impact', 'ppie-pirit-protocol'],
       specialty: 'Timelines, ethics, GDPR, reference library & packs',
       status: 'idle',
       activity: 'At station',

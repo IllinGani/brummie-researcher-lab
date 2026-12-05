@@ -30,7 +30,7 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 PLUGIN_ROOT = Path(__file__).resolve().parent.parent
 APP_URI = "ui://brummie-lab/app.html"
 SERVER_NAME = "brummie-researcher-lab"
-SERVER_VERSION = "1.5.1"
+SERVER_VERSION = "1.6.0"
 
 _LIB_SCRIPTS_DIR = str(PLUGIN_ROOT / "skills" / "lab-reference-library" / "scripts")
 if _LIB_SCRIPTS_DIR not in sys.path:
@@ -66,7 +66,7 @@ SPECIALISTS: List[Dict[str, Any]] = [
         "short": "Lab Administrator",
         "accent": "#F59E0B",
         "wing": "Publishing & Governance Wing",
-        "skills": ["lab-reference-library", "uk-grant-and-impact", "ppie-pirit-protocol"],
+        "skills": ["lab-reference-library", "research-workspace-icm", "uk-grant-and-impact", "ppie-pirit-protocol"],
         "specialty": "Timelines, ethics, GDPR, reference library & packs",
     },
     {
@@ -997,6 +997,25 @@ class LabStateEngine:
 
                     if tname in ("write_file", "edit_file") and targs.get("path"):
                         register_file(str(targs["path"]), actor_desk)
+                    elif tname == "run_command":
+                        for cp in targs.get("paths") or []:
+                            register_file(str(cp), actor_desk)
+                        lop_name = str(targs.get("library_op") or "")
+                        if lop_name:
+                            is_write = lop_name in ("add", "import-mendeley", "verify", "init")
+                            record_comm(
+                                f"hk-lib-{idx}",
+                                ts,
+                                actor_desk if is_write else "library",
+                                actor_label if is_write else "Lab Library",
+                                "library" if is_write else actor_desk,
+                                "Lab Library" if is_write else actor_label,
+                                "library",
+                                f"Filed/verified references ({lop_name})"
+                                if is_write
+                                else f"Queried verified references ({lop_name})",
+                                st.get("model_tier") or "",
+                            )
 
                     if tname == "invoke_subagent":
                         target_type = str(targs.get("type_name") or "")
