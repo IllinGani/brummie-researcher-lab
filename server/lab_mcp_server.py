@@ -30,7 +30,7 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 PLUGIN_ROOT = Path(__file__).resolve().parent.parent
 APP_URI = "ui://brummie-lab/app.html"
 SERVER_NAME = "brummie-researcher-lab"
-SERVER_VERSION = "1.5.0"
+SERVER_VERSION = "1.5.1"
 
 _LIB_SCRIPTS_DIR = str(PLUGIN_ROOT / "skills" / "lab-reference-library" / "scripts")
 if _LIB_SCRIPTS_DIR not in sys.path:
@@ -393,7 +393,7 @@ class LabStateEngine:
             return empty
 
         projects_set: Set[str] = set()
-        tags_set: Set[str] = set()
+        tag_counts: Dict[str, int] = {}
         verified_count = 0
         out_entries: List[Dict[str, Any]] = []
 
@@ -406,7 +406,8 @@ class LabStateEngine:
             e_projs = [str(p) for p in (e.get("projects") or []) if p]
             e_tags = [str(t) for t in (e.get("tags") or []) if t]
             projects_set.update(e_projs)
-            tags_set.update(e_tags)
+            for t in e_tags:
+                tag_counts[t] = tag_counts.get(t, 0) + 1
 
             pdf_valid = ""
             raw_pdf = str(e.get("pdf_path") or "").strip()
@@ -448,13 +449,14 @@ class LabStateEngine:
             )
 
         out_entries.sort(key=lambda x: (x["year"] or "0000", x["citekey"]), reverse=True)
+        top_tags = [t for t, _cnt in sorted(tag_counts.items(), key=lambda kv: (-kv[1], kv[0]))[:40]]
         snap = {
             "dir": str(lib_dir),
             "total": len(out_entries),
             "verified": verified_count,
             "projects": sorted(projects_set),
-            "tags": sorted(tags_set),
-            "entries": out_entries[:250],
+            "tags": top_tags,
+            "entries": out_entries[:1500],
         }
         try:
             st = json_path.stat()

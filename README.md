@@ -14,6 +14,16 @@ Designed for researchers working across **public health, violence prevention, he
 
 ## Live Pixel-Art Lab Visualiser
 
+![Brummie Researcher Lab live pixel-art demo](assets/media/lab_demo.gif)
+
+*Animated preview of Demo mode (watch the full H.264 clip in [`assets/media/lab_demo.mp4`](assets/media/lab_demo.mp4)).*
+
+| Live Lab & Comms Feed | Clickable Desk Inspector |
+| :---: | :---: |
+| ![Live Lab Overview](assets/media/lab_overview.png) | ![Desk Inspector Card](assets/media/lab_inspector.png) |
+| **Shared Lab Reference Library** | **Project-Filtered Deliverables (`Files` Tab)** |
+| ![Lab Reference Library](assets/media/lab_library.png) | ![Files Tab Deliverables](assets/media/lab_files.png) |
+
 The plugin ships with a built-in 2D pixel-art animated lab visualiser powered by Antigravity lifecycle hooks (`hooks.json`) and a zero-dependency Python 3 MCP App server (`mcp_config.json` + `server/lab_mcp_server.py`).
 
 - **Watch subagents collaborate live**: Each of the 10 specialists sits at their own themed pixel-art workstation around the central PI table (complete with a Birmingham skyline window, causal DAG whiteboard, and bubbling conical flask). When tasks are delegated or messages are exchanged, animated pixel envelopes fly between stations with speech bubbles, pulsing floor links, and a live Comms Feed. Supports both direct 1-level Brummie Lab delegations and deep multi-level `/teamwork` runs (rolling nested trees into one session and routing Teamwork roles to matching lab desks).

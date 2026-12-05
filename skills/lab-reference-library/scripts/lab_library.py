@@ -21,6 +21,7 @@ import argparse
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 import urllib.error
@@ -34,7 +35,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 
 DEFAULT_LIBRARY_DIR = Path.home() / ".gemini" / "brummie-lab-library"
-USER_AGENT = "BrummieResearcherLab/1.5.0 (https://illingani.co.uk)"
+USER_AGENT = "BrummieResearcherLab/1.5.1 (https://illingani.co.uk; mailto:research@illingani.co.uk)"
 
 STOPWORDS = {
     "a", "an", "the", "of", "in", "on", "for", "to", "and", "or", "with",
@@ -67,6 +68,12 @@ def _normalize_doi(doi: str) -> str:
     d = _clean_text(doi)
     d = re.sub(r"^https?://(dx\.)?doi\.org/", "", d, flags=re.IGNORECASE)
     d = re.sub(r"^doi:\s*", "", d, flags=re.IGNORECASE)
+    d = re.sub(
+        r"/(?:format|figures|tables|asset|suppl_file|suppl|abstract|full|pdf|meta)(?:/.*)?$",
+        "",
+        d,
+        flags=re.IGNORECASE,
+    )
     return d.strip().rstrip(".")
 
 
@@ -274,6 +281,24 @@ def _http_get_json(url: str, timeout: int = 12) -> Optional[Dict[str, Any]]:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             return json.loads(resp.read().decode("utf-8", errors="replace"))
     except Exception:
+        # Fallback to native curl (uses macOS/OS trust store when Python CA bundle is absent)
+        try:
+            res = subprocess.run(
+                [
+                    "curl", "-fsSL",
+                    "--max-time", str(timeout),
+                    "-H", f"User-Agent: {USER_AGENT}",
+                    "-H", "Accept: application/json",
+                    url,
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if res.returncode == 0 and res.stdout.strip():
+                return json.loads(res.stdout)
+        except Exception:
+            pass
         return None
 
 
@@ -1142,7 +1167,16 @@ def cmd_stats(lib: LabLibrary, _args: argparse.Namespace) -> int:
     data = lib.load()
     entries = data.get("entries") or []
     verified = sum(1 for e in entries if e.get("verified"))
-    pdfs = sum(1 for e in entries if e.get("pdf_path") and Path(e["pdf_path"]).is_file())
+    pdfs = 0
+    for e in entries:
+        rp = e.get("pdf_path")
+        if not rp:
+            continue
+        try:
+            if Path(rp).is_file():
+                pdfs += 1
+        except OSError:
+            pdfs += 1
     tags = sorted({t for e in entries for t in (e.get("tags") or [])})
     projects = sorted({p for e in entries for p in (e.get("projects") or [])})
     print(f"Library dir: {lib.lib_dir}")

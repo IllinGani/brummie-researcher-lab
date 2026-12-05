@@ -567,7 +567,9 @@ body,
   align-items: center;
   gap: 5px;
   overflow-x: auto;
-  padding-bottom: 4px;
+  overflow-y: hidden;
+  padding: 2px 0 6px;
+  min-height: 30px;
   margin-bottom: 2px;
   border-bottom: 1px solid var(--lab-border);
   flex-shrink: 0;
