@@ -32,14 +32,15 @@ python3 "$SCRIPT" import-mendeley /path/to/mendeley_export.ris --project phd-kni
 
 Mendeley tags (`KW` / `mendeley-tags` / `keywords`), notes, and linked local PDFs are preserved automatically, and duplicate DOIs, PMIDs, or titles are merged cleanly rather than duplicated.
 
-### 3. Add and Verify a Single Paper by DOI or PMID
+### 3. Add, Batch-Ingest, and Verify Papers by DOI or PMID
 
 ```bash
 python3 "$SCRIPT" add --doi 10.1002/cl2.1338 --project ctp-uic-2026 --tags radicalisation,protective-factors --notes "Campbell review on protective factors."
 python3 "$SCRIPT" add --pmid 34567890 --project youth-mental-health --tags epidemiology
+python3 "$SCRIPT" ingest refs_to_file.txt --project survey-integrity --tags online-surveys
 ```
 
-Entries added via `--doi` or `--pmid` are verified live against CrossRef, OpenAlex, or PubMed and tagged `VERIFIED`. Manual entries without online verification are stored clearly as `UNVERIFIED` until checked with `verify`.
+Whenever any specialist finds and verifies new references during a session, write one DOI or PMID per line (optionally `DOI | one-line takeaway`) into `refs_to_file.txt` and pass the path to `lab-administrator` (`flash`) to file with `ingest`. Entries added via `--doi`, `--pmid`, or `ingest` are verified live against CrossRef, OpenAlex, or PubMed and tagged `VERIFIED`. Manual entries without online verification are stored clearly as `UNVERIFIED` until checked with `verify`.
 
 ### 4. Search Before Drafting (All Specialists)
 

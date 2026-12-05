@@ -616,6 +616,42 @@ async function copyCitationText(text: string, label: string): Promise<void> {
   }
 }
 
+function getEntryWebUrl(e: LibraryEntry): string {
+  if (e.web_url) return e.web_url;
+  if (e.doi) return `https://doi.org/${e.doi}`;
+  if (e.pmid) return `https://pubmed.ncbi.nlm.nih.gov/${e.pmid}/`;
+  if (e.url && /^https?:\/\//i.test(e.url)) return e.url;
+  return '';
+}
+
+async function openLibraryUrl(url: string): Promise<void> {
+  if (!url) return;
+  if (!connectedToHost) {
+    window.open(url, '_blank', 'noopener,noreferrer');
+    showToast('Opened reference in browser');
+    return;
+  }
+  try {
+    const res = await app.callServerTool({
+      name: 'open_library_url',
+      arguments: { url },
+    });
+    const sc = res?.structuredContent as { ok?: boolean; error?: string } | undefined;
+    if (sc?.ok) {
+      showToast('Opened reference in browser');
+      return;
+    }
+    showToast(sc?.error || 'Could not open reference URL');
+  } catch {
+    try {
+      await app.openLink({ url });
+      showToast('Opened reference in browser');
+    } catch {
+      showToast('Restart Brummie Lab MCP server to enable browser links');
+    }
+  }
+}
+
 function renderLibraryCard(e: LibraryEntry): string {
   const firstAuth = e.authors.length
     ? e.authors.length > 2
@@ -632,9 +668,13 @@ function renderLibraryCard(e: LibraryEntry): string {
   const badge = e.verified
     ? '<span class="lib-badge verified">VERIFIED</span>'
     : '<span class="lib-badge unverified">CHECK</span>';
+  const webUrl = getEntryWebUrl(e);
+  const titleHtml = webUrl
+    ? `<button class="lib-title-btn" type="button" data-open-url="${escapeHtml(webUrl)}" title="Open in browser: ${escapeHtml(webUrl)}">${escapeHtml(e.title)}</button>`
+    : `<div class="lib-title">${escapeHtml(e.title)}</div>`;
   return `<div class="lib-card">
     <div class="lib-card-top">
-      <div class="lib-title">${escapeHtml(e.title)}</div>
+      ${titleHtml}
       ${badge}
     </div>
     <div class="lib-meta">
@@ -646,7 +686,8 @@ function renderLibraryCard(e: LibraryEntry): string {
     ${e.notes ? `<div class="lib-notes">${escapeHtml(e.notes)}</div>` : ''}
     ${tagsHtml}
     <div class="file-actions">
-      <button class="btn-sm primary" type="button" data-copy-vancouver="${escapeHtml(e.citekey)}">Copy Vancouver</button>
+      ${webUrl ? `<button class="btn-sm primary" type="button" data-open-url="${escapeHtml(webUrl)}">Open in Browser</button>` : ''}
+      <button class="btn-sm ${webUrl ? '' : 'primary'}" type="button" data-copy-vancouver="${escapeHtml(e.citekey)}">Copy Vancouver</button>
       <button class="btn-sm" type="button" data-copy-apa="${escapeHtml(e.citekey)}">Copy APA</button>
       ${e.pdf_path ? `<button class="btn-sm" type="button" data-open-path="${escapeHtml(e.pdf_path)}">Open PDF</button>` : ''}
     </div>
@@ -984,6 +1025,11 @@ panelScrollEl.addEventListener('click', (ev) => {
     renderLibraryPanel(snapshot.library);
     return;
   }
+  const openUrlBtn = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-open-url]');
+  if (openUrlBtn?.dataset.openUrl) {
+    void openLibraryUrl(openUrlBtn.dataset.openUrl);
+    return;
+  }
   const copyVancBtn = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-copy-vancouver]');
   if (copyVancBtn?.dataset.copyVancouver) {
     const entry = (snapshot.library?.entries || []).find((e) => e.citekey === copyVancBtn.dataset.copyVancouver);
@@ -1255,7 +1301,7 @@ function tick(nowMs: number): void {
 requestAnimationFrame(tick);
 
 // --- MCP Apps Host Connection ---
-const app = new App({ name: 'Brummie Researcher Lab', version: '1.5.0' }, {});
+const app = new App({ name: 'Brummie Researcher Lab', version: '1.6.1' }, {});
 
 function applyHostContext(ctx: ReturnType<App['getHostContext']>): void {
   if (!ctx) return;

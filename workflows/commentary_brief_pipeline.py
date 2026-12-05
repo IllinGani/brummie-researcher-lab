@@ -27,7 +27,7 @@ stage1_specs = [
         "public-health-reviewer",
         "inherit",
         "Public Health Reviewer (Library & Evidence)",
-        f"Search the shared Lab Reference Library (lab_library.py search) and verify 4 to 6 authoritative peer-reviewed references with exact DOIs for this commentary topic. Save verified Vancouver references and 3 framing angles to {project_dir}/drafts/evidence_and_refs.md.\n\nTOPIC:\n{topic}",
+        f"Search the shared Lab Reference Library (lab_library.py search) and verify 4 to 6 authoritative peer-reviewed references with exact DOIs for this commentary topic. Save verified Vancouver references and 3 framing angles to {project_dir}/drafts/evidence_and_refs.md, and write any newly discovered DOIs (one per line as 'DOI | takeaway') to {project_dir}/drafts/refs_to_file.txt for the Lab Administrator.\n\nTOPIC:\n{topic}",
     ),
     (
         "quantitative-statistician",

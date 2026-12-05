@@ -1208,6 +1208,69 @@ def cmd_audit(lib: LabLibrary, args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_ingest(lib: LabLibrary, args: argparse.Namespace) -> int:
+    """Batch-ingest DOIs or PMIDs from a plain text file (one per line, optional '| note')."""
+    src = Path(args.file).expanduser().resolve()
+    if not src.is_file():
+        print(f"File not found: {src}", file=sys.stderr)
+        return 2
+
+    data = lib.load()
+    extra_tags = _parse_tags_arg(args.tags)
+    extra_projects = _parse_tags_arg(args.project)
+    added = 0
+    updated = 0
+    failed: List[str] = []
+
+    for raw_line in src.read_text(encoding="utf-8", errors="replace").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if "|" in line:
+            ident, note = [p.strip() for p in line.split("|", 1)]
+        else:
+            ident, note = line, ""
+
+        cand: Optional[Dict[str, Any]] = None
+        if re.match(r"^(?:https?://(?:dx\.)?doi\.org/|doi:\s*)?10\.\d{4,9}/", ident, re.IGNORECASE):
+            clean_doi = _normalize_doi(ident)
+            if args.offline:
+                cand = {"doi": clean_doi, "title": note or clean_doi, "verified": False, "verification_source": "batch-offline"}
+            else:
+                cand = fetch_crossref_doi(clean_doi) or fetch_openalex_doi(clean_doi)
+        elif re.match(r"^(?:pmid:\s*)?\d{6,9}$", ident, re.IGNORECASE):
+            clean_pmid = re.sub(r"[^0-9]", "", ident)
+            if args.offline:
+                cand = {"pmid": clean_pmid, "title": note or f"PMID {clean_pmid}", "verified": False, "verification_source": "batch-offline"}
+            else:
+                cand = fetch_pubmed_pmid(clean_pmid)
+
+        if not cand:
+            failed.append(ident)
+            continue
+        if note and not cand.get("notes"):
+            cand["notes"] = note
+        status, _rec = lib.upsert_entry(
+            data,
+            cand,
+            extra_tags=extra_tags,
+            extra_projects=extra_projects,
+            added_by=args.added_by or "lab-administrator",
+        )
+        if status == "added":
+            added += 1
+        else:
+            updated += 1
+        if not args.offline:
+            time.sleep(0.12)
+
+    lib.save(data)
+    print(f"Batch ingest complete: {added} added, {updated} merged/updated, {len(failed)} unresolved.")
+    if failed:
+        print(f"  Unresolved: {', '.join(failed[:10])}")
+    return 0
+
+
 def cmd_stats(lib: LabLibrary, _args: argparse.Namespace) -> int:
     data = lib.load()
     entries = data.get("entries") or []
@@ -1277,6 +1340,13 @@ def build_parser() -> argparse.ArgumentParser:
     p_a = sub.add_parser("audit", help="Audit citations in a .md, .txt, or .docx draft against the library")
     p_a.add_argument("draft", help="Path to draft manuscript or brief")
 
+    p_ing = sub.add_parser("ingest", help="Batch-ingest verified DOIs/PMIDs from a text file (one per line, optional '| note')")
+    p_ing.add_argument("file", help="Path to text file listing DOIs or PMIDs")
+    p_ing.add_argument("--tags", help="Comma-separated topic tags")
+    p_ing.add_argument("--project", help="Project slug")
+    p_ing.add_argument("--added-by", default="lab-administrator")
+    p_ing.add_argument("--offline", action="store_true", help="Store without live lookup (for testing/offline staging)")
+
     sub.add_parser("stats", help="Show reference library summary statistics")
     return p
 
@@ -1289,6 +1359,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         "init": cmd_init,
         "add": cmd_add,
         "import-mendeley": cmd_import_mendeley,
+        "ingest": cmd_ingest,
         "search": cmd_search,
         "cite": cmd_cite,
         "verify": cmd_verify,

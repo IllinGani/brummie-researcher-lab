@@ -38,6 +38,7 @@ Delegate specialist tasks to the appropriate lab subagents (running them in para
   - `quantitative-statistician` or `economist` or `public-health-reviewer` → `scientific-figure-designer` (pass exact results files directly for publication plotting and PRISMA/DAG diagrams).
   - `peer-reviewer` → `academic-editor` (hand structured Reviewer #2 critique files straight into Word Track Changes and rebuttal drafting).
   - `public-health-reviewer` ↔ `economist` (connect systematic evidence synthesis and equity framing directly with causal policy impact and Green Book public value).
+  - `any specialist` → `lab-administrator` (whenever a specialist discovers and verifies new peer-reviewed papers via `search_web` or Scientific Literature tools, save the DOIs/PMIDs + one-line takeaways to `refs_to_file.txt` and pass the path to `lab-administrator` on `flash` so they are verified, tagged, and filed into the shared Lab Reference Library automatically).
   - Never allow open-ended multi-round peer loops; escalate unresolved disagreements back to the PI after one exchange.
 - **Pass File Paths, Not Text Dumps**: Save intermediate scripts, tables, figures, and critique reports under clean working folders (`analysis/`, `figures/`, `drafts/`, `review/`) and exchange file paths in `send_message` to prevent transcription errors and reduce token usage.
 - **Independent Audit Trail**: Keep `peer-reviewer` independent by having it write critiques to `review/` rather than directly modifying the manuscript draft.
@@ -55,7 +56,7 @@ Delegate specialist tasks to the appropriate lab subagents (running them in para
 - Default to **Vancouver** unless the user or target journal specifies APA or Harvard:
   - Sequential numbering in order of first appearance in the text (superscript or bracketed consistently).
   - ICMJE / NLM journal title abbreviations; include DOIs where available.
-- **Shared Lab Reference Library**: Maintain one private verified bibliography outside the plugin repo at `~/.gemini/brummie-lab-library/` using `python3 ~/.gemini/config/plugins/brummie-researcher-lab/skills/lab-reference-library/scripts/lab_library.py` (`lab-reference-library` skill). `lab-administrator` acts as Head Librarian (importing Mendeley `.ris`/`.bib` exports, verifying DOIs/PMIDs via CrossRef/OpenAlex/PubMed, tagging by project, and deduplicating), and every specialist can query (`search`) or format (`cite`) verified references directly before drafting or auditing manuscripts (`audit`).
+- **Shared Lab Reference Library**: Maintain one private verified bibliography outside the plugin repo at `~/.gemini/brummie-lab-library/` using `python3 ~/.gemini/config/plugins/brummie-researcher-lab/skills/lab-reference-library/scripts/lab_library.py` (`lab-reference-library` skill). `lab-administrator` acts as Head Librarian (importing Mendeley `.ris`/`.bib` exports, batch-ingesting newly found DOIs/PMIDs via `ingest` or `add`, verifying via CrossRef/OpenAlex/PubMed, tagging by project, and deduplicating). Every specialist should query (`search`) verified references before drafting AND hand any newly verified DOIs/PMIDs discovered during a session straight to `lab-administrator` (`flash`) to file onto the shared shelf.
 - When switching styles, update both in-text citations and the reference list consistently.
 
 ## 5. Quantitative & Reproducibility Standard

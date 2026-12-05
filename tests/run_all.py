@@ -268,7 +268,13 @@ def test_7_lab_library() -> None:
 
         res_st = run_cmd([sys.executable, str(lib_script), "--library-dir", str(lib_dir), "stats"])
         assert "Total refs:  1" in res_st.stdout
-    print("  OK Mendeley .ris/.bib import, SAGE/Springer DOI cleaning, deduplication & prefix search passed")
+
+        # Test batch ingest (--offline mode for deterministic CI)
+        ing_file = tp / "refs_to_file.txt"
+        ing_file.write_text("10.2196/23021 | Pozzar 2020 JMIR bot study\n", encoding="utf-8")
+        res_ing = run_cmd([sys.executable, str(lib_script), "--library-dir", str(lib_dir), "ingest", str(ing_file), "--project", "survey-qa", "--offline"])
+        assert "1 added" in res_ing.stdout, res_ing.stdout
+    print("  OK Mendeley .ris/.bib import, SAGE/Springer DOI cleaning, batch ingest & prefix search passed")
 
 
 def test_8_quant_toolkits() -> None:
@@ -352,10 +358,11 @@ def test_10_hook_and_mcp_server() -> None:
         p = subprocess.run([sys.executable, str(hook)], input=json.dumps(payload), capture_output=True, text=True, env=env, check=True)
         assert p.stdout.strip() == "{}"
 
-        # Query MCP server via stdio JSON-RPC
+        # Query MCP server via stdio JSON-RPC (including allowlist check on open_library_url)
         reqs = [
             {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-03-26"}},
             {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "get_lab_state", "arguments": {}}},
+            {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "open_library_url", "arguments": {"url": "https://evil.example.com/phish"}}},
         ]
         proc = subprocess.run(
             [sys.executable, str(server), "--data-dir", str(data_dir)],
@@ -370,7 +377,8 @@ def test_10_hook_and_mcp_server() -> None:
         fnames = [f["name"] for f in snap.get("files") or []]
         assert "Report_Final.docx" in fnames, f"Expected Report_Final.docx in Files tab, got {fnames}"
         assert "library" in snap
-    print("  OK hook multi-path run_command capture & MCP stdio get_lab_state verified")
+        assert lines[2]["result"]["isError"] is True, "Expected non-library URL to be rejected by allowlist!"
+    print("  OK hook multi-path run_command capture, MCP get_lab_state & open_library_url allowlist verified")
 
 
 if __name__ == "__main__":

@@ -27,7 +27,7 @@ _QUOTED_FILE_RE = re.compile(
     r"[\"'`](/[^\"'`\n]+\.(?:docx|pdf|md|txt|csv|tsv|xlsx|xls|png|svg|jpg|jpeg|html|py|R|r|do|bib))[\"'`]"
 )
 _LIB_OP_RE = re.compile(
-    r"lab_library\.py\S*\s+(?:--library-dir\s+\S+\s+)?(add|import-mendeley|search|cite|verify|audit|init|stats)"
+    r"lab_library\.py\S*\s+(?:--library-dir\s+\S+\s+)?(add|import-mendeley|ingest|search|cite|verify|audit|init|stats)"
 )
 
 

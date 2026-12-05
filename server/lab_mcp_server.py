@@ -30,7 +30,7 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 PLUGIN_ROOT = Path(__file__).resolve().parent.parent
 APP_URI = "ui://brummie-lab/app.html"
 SERVER_NAME = "brummie-researcher-lab"
-SERVER_VERSION = "1.6.0"
+SERVER_VERSION = "1.6.1"
 
 _LIB_SCRIPTS_DIR = str(PLUGIN_ROOT / "skills" / "lab-reference-library" / "scripts")
 if _LIB_SCRIPTS_DIR not in sys.path:
@@ -373,6 +373,7 @@ class LabStateEngine:
         self._transcript_cache: Dict[str, Tuple[float, int, Dict[str, Any]]] = {}
         self._library_cache: Optional[Tuple[str, float, int, Dict[str, Any]]] = None
         self._allowed_files: Set[str] = set()
+        self._allowed_urls: Set[str] = set()
 
     def _load_library_snapshot(self) -> Dict[str, Any]:
         """Read ~/.gemini/brummie-lab-library/library.json (cached by mtime & size)."""
@@ -401,6 +402,8 @@ class LabStateEngine:
                 for e in cached.get("entries", []):
                     if e.get("pdf_path"):
                         self._allowed_files.add(e["pdf_path"])
+                    if e.get("web_url"):
+                        self._allowed_urls.add(e["web_url"])
                 return cached
             raw = json.loads(json_path.read_text(encoding="utf-8"))
             raw_entries = raw.get("entries") if isinstance(raw, dict) else []
@@ -444,6 +447,20 @@ class LabStateEngine:
                 vanc = f"{e.get('title', 'Untitled')} ({e.get('year', '')})"
                 apa = vanc
 
+            doi_val = str(e.get("doi") or "").strip()
+            pmid_val = str(e.get("pmid") or "").strip()
+            raw_url = str(e.get("url") or "").strip()
+            if doi_val:
+                web_url = f"https://doi.org/{doi_val}"
+            elif pmid_val:
+                web_url = f"https://pubmed.ncbi.nlm.nih.gov/{pmid_val}/"
+            elif raw_url.lower().startswith(("http://", "https://")):
+                web_url = raw_url
+            else:
+                web_url = ""
+            if web_url:
+                self._allowed_urls.add(web_url)
+
             out_entries.append(
                 {
                     "citekey": str(e.get("citekey") or ""),
@@ -451,9 +468,10 @@ class LabStateEngine:
                     "authors": list(e.get("authors") or [])[:8],
                     "year": str(e.get("year") or ""),
                     "journal": str(e.get("journal_abbrev") or e.get("journal") or ""),
-                    "doi": str(e.get("doi") or ""),
-                    "pmid": str(e.get("pmid") or ""),
-                    "url": str(e.get("url") or ""),
+                    "doi": doi_val,
+                    "pmid": pmid_val,
+                    "url": raw_url,
+                    "web_url": web_url,
                     "tags": e_tags,
                     "projects": e_projs,
                     "verified": is_ver,
@@ -618,7 +636,7 @@ class LabStateEngine:
                                     written_files.append(fm)
                                 if "lab_library.py" in cmd:
                                     op_m = re.search(
-                                        r"lab_library\.py\S*\s+(?:--library-dir\s+\S+\s+)?(add|import-mendeley|search|cite|verify|audit|init|stats)",
+                                        r"lab_library\.py\S*\s+(?:--library-dir\s+\S+\s+)?(add|import-mendeley|ingest|search|cite|verify|audit|init|stats)",
                                         cmd,
                                     )
                                     op = op_m.group(1) if op_m else "search"
@@ -1002,7 +1020,7 @@ class LabStateEngine:
                             register_file(str(cp), actor_desk)
                         lop_name = str(targs.get("library_op") or "")
                         if lop_name:
-                            is_write = lop_name in ("add", "import-mendeley", "verify", "init")
+                            is_write = lop_name in ("add", "import-mendeley", "ingest", "verify", "init")
                             record_comm(
                                 f"hk-lib-{idx}",
                                 ts,
@@ -1087,7 +1105,7 @@ class LabStateEngine:
                     register_file(wf, recip_desk)
                 for lop in parsed.get("library_ops", []):
                     op = lop.get("op") or "search"
-                    is_write = op in ("add", "import-mendeley", "verify", "init")
+                    is_write = op in ("add", "import-mendeley", "ingest", "verify", "init")
                     record_comm(
                         f"{cid[:6]}-{lop['id']}",
                         float(lop.get("ts") or 0),
@@ -1197,6 +1215,28 @@ class LabStateEngine:
             return {"ok": True, "path": key, "mode": "reveal" if reveal else "open"}
         except Exception as exc:
             return {"ok": False, "error": f"Could not open file: {exc}"}
+
+    def open_allowed_url(self, raw_url: str) -> Dict[str, Any]:
+        url = str(raw_url or "").strip()
+        if not url or not url.lower().startswith(("http://", "https://")):
+            return {"ok": False, "error": "Invalid HTTP(S) URL."}
+        if not self._allowed_urls:
+            self._load_library_snapshot()
+        if url not in self._allowed_urls:
+            self._library_cache = None
+            self._load_library_snapshot()
+        if url not in self._allowed_urls:
+            return {"ok": False, "error": "URL is not in the shared Lab Reference Library."}
+        try:
+            if sys.platform == "darwin":
+                subprocess.Popen(["open", url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            elif sys.platform.startswith("win"):
+                os.startfile(url)  # type: ignore[attr-defined]
+            else:
+                subprocess.Popen(["xdg-open", url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            return {"ok": True, "url": url}
+        except Exception as exc:
+            return {"ok": False, "error": f"Could not open URL: {exc}"}
 
 
 def _read_app_html() -> str:
@@ -1322,6 +1362,25 @@ class McpStdioServer:
                     "ui": {"visibility": ["app"]},
                 },
             },
+            {
+                "name": "open_library_url",
+                "title": "Open Library URL",
+                "description": "App-only tool to open a verified DOI, PubMed, or publisher URL from the shared Lab Reference Library in the default browser.",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "url": {
+                            "type": "string",
+                            "description": "HTTP(S) URL belonging to a reference in the shared Lab Library.",
+                        }
+                    },
+                    "required": ["url"],
+                    "additionalProperties": False,
+                },
+                "_meta": {
+                    "ui": {"visibility": ["app"]},
+                },
+            },
         ]
 
     def handle_request(self, req: Dict[str, Any]) -> None:
@@ -1429,6 +1488,23 @@ class McpStdioServer:
                             {
                                 "type": "text",
                                 "text": "Opened file." if res.get("ok") else str(res.get("error") or "Error"),
+                            }
+                        ],
+                        "structuredContent": res,
+                        "isError": not bool(res.get("ok")),
+                    },
+                )
+                return
+
+            if name == "open_library_url":
+                res = self.engine.open_allowed_url(str(args.get("url") or ""))
+                self._result(
+                    req_id,
+                    {
+                        "content": [
+                            {
+                                "type": "text",
+                                "text": "Opened in browser." if res.get("ok") else str(res.get("error") or "Error"),
                             }
                         ],
                         "structuredContent": res,

@@ -39,6 +39,7 @@ export interface LibraryEntry {
   doi: string;
   pmid: string;
   url: string;
+  web_url?: string;
   tags: string[];
   projects: string[];
   verified: boolean;
