@@ -30,6 +30,10 @@ let selectedProjectFilter: string = 'all';
 let librarySearchQuery = '';
 let libraryTagFilter = 'all';
 let libraryVerifiedOnly = false;
+let libraryVisibleLimit = 80;
+let lastPanelKey = '';
+let lastPanelTab = '';
+let lastRosterKey = '';
 let selectedSessionId: string | null = null;
 let lightMode = false;
 let pollInFlight = false;
@@ -430,35 +434,43 @@ function renderChrome(): void {
     }
   }
 
-  // Roster chips
-  rosterStripEl.innerHTML = snapshot.agents
-    .map((a) => {
-      const dotColor =
-        a.status === 'working'
-          ? a.accent
-          : a.status === 'done'
-            ? '#10B981'
-            : '#475569';
-      const classes = [
-        'roster-chip',
-        selectedAgentId === a.id ? 'selected' : '',
-        a.status === 'working' ? 'working' : '',
-      ]
-        .filter(Boolean)
-        .join(' ');
-      const tierBadge =
-        a.model_tier === 'flash'
-          ? '<span class="chip-tier flash">F</span>'
-          : a.model_tier === 'lite'
-            ? '<span class="chip-tier lite">L</span>'
-            : '';
-      return `<button class="${classes}" data-agent="${escapeHtml(a.id)}" style="--chip-accent:${a.accent}" type="button" title="Click to inspect ${escapeHtml(a.name)}">
-        <span class="chip-dot" style="background:${dotColor}"></span>
-        <span>${escapeHtml(a.name)}</span>
-        ${tierBadge}
-      </button>`;
-    })
-    .join('');
+  // Roster chips (only re-render when status/selection/tier actually changed so horizontal scroll stays put)
+  const rosterKey = snapshot.agents
+    .map((a) => `${a.id}:${a.status}:${a.model_tier || ''}:${selectedAgentId === a.id ? 1 : 0}`)
+    .join('|');
+  if (rosterKey !== lastRosterKey) {
+    lastRosterKey = rosterKey;
+    const prevRosterScroll = rosterStripEl.scrollLeft;
+    rosterStripEl.innerHTML = snapshot.agents
+      .map((a) => {
+        const dotColor =
+          a.status === 'working'
+            ? a.accent
+            : a.status === 'done'
+              ? '#10B981'
+              : '#475569';
+        const classes = [
+          'roster-chip',
+          selectedAgentId === a.id ? 'selected' : '',
+          a.status === 'working' ? 'working' : '',
+        ]
+          .filter(Boolean)
+          .join(' ');
+        const tierBadge =
+          a.model_tier === 'flash'
+            ? '<span class="chip-tier flash">F</span>'
+            : a.model_tier === 'lite'
+              ? '<span class="chip-tier lite">L</span>'
+              : '';
+        return `<button class="${classes}" data-agent="${escapeHtml(a.id)}" style="--chip-accent:${a.accent}" type="button" title="Click to inspect ${escapeHtml(a.name)}">
+          <span class="chip-dot" style="background:${dotColor}"></span>
+          <span>${escapeHtml(a.name)}</span>
+          ${tierBadge}
+        </button>`;
+      })
+      .join('');
+    rosterStripEl.scrollLeft = prevRosterScroll;
+  }
 
   const files = snapshot.files || [];
   const libTotal = snapshot.library?.total || 0;
@@ -475,6 +487,31 @@ function renderChrome(): void {
   tabLibraryBtn.classList.toggle('active', activeTab === 'library');
   tabInspectorBtn.classList.toggle('active', activeTab === 'inspector');
 
+  // Compute panel content key so 1.2s polling NEVER wipes scrollTop when tab data hasn't changed
+  let panelKey = '';
+  if (activeTab === 'comms') {
+    const lastMsg = snapshot.messages[snapshot.messages.length - 1];
+    panelKey = `comms:${snapshot.messages.length}:${lastMsg?.id || ''}:${lastMsg?.ts || 0}`;
+  } else if (activeTab === 'files') {
+    panelKey = `files:${selectedProjectFilter}:${files.map((f) => `${f.path}@${f.mtime}`).join('|')}`;
+  } else if (activeTab === 'library') {
+    const entries = snapshot.library?.entries || [];
+    const headSig = entries.slice(0, 3).map((e) => `${e.citekey}:${e.verified ? 1 : 0}`).join(',');
+    panelKey = `library:${libTotal}:${snapshot.library?.verified || 0}:${headSig}:${librarySearchQuery}:${libraryTagFilter}:${libraryVerifiedOnly ? 1 : 0}:${libraryVisibleLimit}`;
+  } else {
+    const ag = agentMap.get(selectedAgentId) || snapshot.agents[0];
+    const afCount = files.filter((f) => f.agent_id === ag?.id).length;
+    panelKey = `inspector:${ag?.id || ''}:${ag?.status || ''}:${ag?.activity || ''}:${ag?.message_count || 0}:${(ag?.tools_used || []).join(',')}:${afCount}`;
+  }
+
+  if (panelKey === lastPanelKey) {
+    return;
+  }
+  const sameTab = lastPanelTab === activeTab;
+  const prevScrollTop = sameTab ? panelScrollEl.scrollTop : 0;
+  lastPanelKey = panelKey;
+  lastPanelTab = activeTab;
+
   if (activeTab === 'comms') {
     renderCommsFeed(agentMap);
   } else if (activeTab === 'files') {
@@ -483,6 +520,12 @@ function renderChrome(): void {
     renderLibraryPanel(snapshot.library);
   } else {
     renderInspector(agentMap);
+  }
+
+  if (sameTab) {
+    panelScrollEl.scrollTop = prevScrollTop;
+  } else {
+    panelScrollEl.scrollTop = 0;
   }
 }
 
@@ -745,9 +788,18 @@ function renderLibraryPanel(lib?: LabLibrarySnapshot): void {
     </div>
   `;
 
+  const shown = filtered.slice(0, libraryVisibleLimit);
+  const moreBtnHtml =
+    filtered.length > shown.length
+      ? `<div class="file-actions" style="justify-content:center;padding:6px 0 10px">
+          <button class="btn-sm primary" type="button" data-lib-more="100">Load 100 more (${shown.length} of ${filtered.length})</button>
+          <button class="btn-sm" type="button" data-lib-more="all">Show all</button>
+        </div>`
+      : '';
+
   const bodyHtml =
-    filtered.length > 0
-      ? filtered.map((e) => renderLibraryCard(e)).join('')
+    shown.length > 0
+      ? `${shown.map((e) => renderLibraryCard(e)).join('')}${moreBtnHtml}`
       : `<div class="empty-state"><p>No references match that filter.</p></div>`;
 
   // Preserve search focus & cursor if user is actively typing
@@ -761,7 +813,9 @@ function renderLibraryPanel(lib?: LabLibrarySnapshot): void {
   if (input) {
     input.addEventListener('input', () => {
       librarySearchQuery = input.value;
-      renderLibraryPanel(snapshot.library);
+      libraryVisibleLimit = 80;
+      lastPanelKey = '';
+      renderChrome();
     });
     if (hadFocus) {
       input.focus();
@@ -1012,17 +1066,31 @@ panelScrollEl.addEventListener('click', (ev) => {
     renderChrome();
     return;
   }
+  const libMoreBtn = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-lib-more]');
+  if (libMoreBtn?.dataset.libMore) {
+    libraryVisibleLimit =
+      libMoreBtn.dataset.libMore === 'all' ? 5000 : libraryVisibleLimit + 100;
+    lastPanelKey = '';
+    renderChrome();
+    return;
+  }
   const libTagBtn = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-lib-tag]');
   if (libTagBtn?.dataset.libTag) {
     libraryTagFilter = libTagBtn.dataset.libTag;
+    libraryVisibleLimit = 80;
     if (libraryTagFilter === 'all') libraryVerifiedOnly = false;
-    renderLibraryPanel(snapshot.library);
+    lastPanelKey = '';
+    panelScrollEl.scrollTop = 0;
+    renderChrome();
     return;
   }
   const libVerBtn = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-lib-verified]');
   if (libVerBtn) {
     libraryVerifiedOnly = !libraryVerifiedOnly;
-    renderLibraryPanel(snapshot.library);
+    libraryVisibleLimit = 80;
+    lastPanelKey = '';
+    panelScrollEl.scrollTop = 0;
+    renderChrome();
     return;
   }
   const openUrlBtn = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-open-url]');
