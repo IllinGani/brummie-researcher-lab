@@ -151,8 +151,25 @@ INTERNAL_FILE_NAMES = {
     "progress.md", "prompt_draft.md", "GATE_RESULT.md", "handoff.md", "SKILL.md",
 }
 ABS_FILE_RE = re.compile(
-    r"(?:/[A-Za-z0-9._@+\-/ ]+\.(?:docx|pdf|md|txt|csv|tsv|xlsx|xls|png|svg|jpg|jpeg|html|py|R|r|do|bib))(?=$|[^A-Za-z0-9_])"
+    r"(?:/[A-Za-z0-9._@+\-/]+\.(?:docx|pdf|md|txt|csv|tsv|xlsx|xls|png|svg|jpg|jpeg|html|py|R|r|do|bib))(?=$|[^A-Za-z0-9_])"
 )
+QUOTED_ABS_FILE_RE = re.compile(
+    r"[\"'`](/[^\"'`\n]+\.(?:docx|pdf|md|txt|csv|tsv|xlsx|xls|png|svg|jpg|jpeg|html|py|R|r|do|bib))[\"'`]"
+)
+
+
+def _extract_file_paths(text: str) -> List[str]:
+    """Extract individual deliverable file paths from commands or prose without merging space-separated args."""
+    if not text:
+        return []
+    found: List[str] = []
+    seen: Set[str] = set()
+    for pat in (QUOTED_ABS_FILE_RE, ABS_FILE_RE):
+        for m in pat.findall(text):
+            if m not in seen:
+                seen.add(m)
+                found.append(m)
+    return found
 
 
 GENERIC_SUBFOLDERS = {
@@ -597,7 +614,7 @@ class LabStateEngine:
                                     written_files.append(fpath)
                             elif tc_name == "run_command":
                                 cmd = str(_unwrap_arg(targs.get("CommandLine") or "") or "")
-                                for fm in ABS_FILE_RE.findall(cmd):
+                                for fm in _extract_file_paths(cmd):
                                     written_files.append(fm)
                                 if "lab_library.py" in cmd:
                                     op_m = re.search(
@@ -608,7 +625,7 @@ class LabStateEngine:
                                     library_ops.append({"id": f"tr-lib-{idx}-{len(library_ops)}", "ts": ts, "op": op})
                             elif tc_name == "send_message":
                                 mtxt = str(_unwrap_arg(targs.get("Message") or targs.get("message")) or "")
-                                for fm in ABS_FILE_RE.findall(mtxt):
+                                for fm in _extract_file_paths(mtxt):
                                     written_files.append(fm)
 
                     elif rtype == "GENERIC" and pending_invokes:
@@ -650,7 +667,7 @@ class LabStateEngine:
         result = {
             "subagents": subagents,
             "replies": replies[-120:],
-            "written_files": written_files[-120:],
+            "written_files": written_files[-400:],
             "library_ops": library_ops[-40:],
             "title": title,
         }
@@ -999,7 +1016,7 @@ class LabStateEngine:
                                 tst["activity"] = f"{role_txt}: starting…"
                             tst["last_ts"] = max(tst["last_ts"], ts)
 
-                        for fm in ABS_FILE_RE.findall(prompt_txt):
+                        for fm in _extract_file_paths(prompt_txt):
                             register_file(fm, target_desk if target_desk in agents_state else actor_desk)
 
                         record_comm(
@@ -1025,7 +1042,7 @@ class LabStateEngine:
                             st["status"] = "done" if (now - ts < 120) else "idle"
                             st["activity"] = f"{actor_label}: reported back"
 
-                        for fm in ABS_FILE_RE.findall(msg_txt):
+                        for fm in _extract_file_paths(msg_txt):
                             register_file(fm, actor_desk)
 
                         record_comm(
@@ -1070,7 +1087,7 @@ class LabStateEngine:
                     src_desk = desk_for_cid(scid)
                     src_label = label_for_cid(scid)
                     rep_txt = rep.get("text", "")
-                    for fm in ABS_FILE_RE.findall(rep_txt):
+                    for fm in _extract_file_paths(rep_txt):
                         register_file(fm, src_desk)
                     record_comm(
                         f"{cid[:6]}-{rep['id']}",
