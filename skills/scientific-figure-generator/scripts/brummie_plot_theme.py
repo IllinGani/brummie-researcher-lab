@@ -180,3 +180,135 @@ def plot_love_balance(
     if title:
         ax.set_title(title, pad=8)
     ax.legend(loc="lower right")
+
+
+# =============================================================================
+# Floor 2 (Comms Studio) Fixed-Pixel Export Profiles (Brevo, Carousel, Reels)
+# =============================================================================
+
+OKABE_ITO_DARK = [
+    "#56B4E9",  # High-luminance sky blue (WCAG >= 4.5:1 on dark video)
+    "#E69F00",  # Amber orange
+    "#009E73",  # Bluish green
+    "#F0E442",  # Yellow
+    "#CC79A7",  # Reddish purple
+]
+
+COMMS_PROFILES = {
+    "email_600": {
+        "width_px": 1200,
+        "height_px": 750,
+        "display_width_px": 600,
+        "dpi": 200,
+        "facecolor": "#FFFFFF",
+        "text_color": "#0F172A",
+        "base_font": 12.0,
+        "formats": ("png",),  # Never raw SVG or transparent PNG inside Brevo email
+        "margins": {"left": 0.12, "right": 0.95, "top": 0.88, "bottom": 0.16},
+    },
+    "carousel_4x5": {
+        "width_px": 1080,
+        "height_px": 1350,
+        "display_width_px": 1080,
+        "dpi": 150,
+        "facecolor": "#FFFFFF",
+        "text_color": "#0F172A",
+        "base_font": 17.0,
+        "formats": ("png",),
+        "margins": {"left": 0.14, "right": 0.93, "top": 0.86, "bottom": 0.14},
+    },
+    "reel_9x16_dark": {
+        "width_px": 1080,
+        "height_px": 1920,
+        "display_width_px": 1080,
+        "dpi": 150,
+        "facecolor": "#0B1928",
+        "text_color": "#F8FAFC",
+        "base_font": 18.0,
+        "formats": ("png", "svg"),
+        # Instagram/TikTok UI-chrome safe zone: top 250px, bottom 420px, right 160px, left 64px
+        "safe_zone_px": {"top": 250, "bottom": 420, "right": 160, "left": 64},
+        "margins": {"left": 0.12, "right": 0.84, "top": 0.86, "bottom": 0.24},
+    },
+    "reel_9x16_transparent": {
+        "width_px": 1080,
+        "height_px": 1920,
+        "display_width_px": 1080,
+        "dpi": 150,
+        "facecolor": "none",
+        "text_color": "#F8FAFC",
+        "base_font": 18.0,
+        "formats": ("png", "svg"),
+        "safe_zone_px": {"top": 250, "bottom": 420, "right": 160, "left": 64},
+        "margins": {"left": 0.12, "right": 0.84, "top": 0.86, "bottom": 0.24},
+    },
+}
+
+
+def apply_comms_theme(profile: str = "email_600") -> dict:
+    """Apply fixed-pixel Floor 2 Comms theme (retaining Okabe-Ito data encoding)."""
+    if profile not in COMMS_PROFILES:
+        raise ValueError(f"Unknown comms profile '{profile}'. Choose from: {sorted(COMMS_PROFILES)}")
+    cfg = COMMS_PROFILES[profile]
+    import matplotlib as mpl
+    from cycler import cycler
+
+    is_dark = profile.startswith("reel_9x16")
+    palette = OKABE_ITO_DARK if is_dark else PALETTE
+    face = "#0B1928" if cfg["facecolor"] == "none" else cfg["facecolor"]
+    text_col = cfg["text_color"]
+    grid_col = "#334155" if is_dark else "#CBD5E1"
+
+    apply_brummie_theme(base_font_size=cfg["base_font"], dpi=cfg["dpi"])
+    mpl.rcParams.update(
+        {
+            "figure.facecolor": face,
+            "axes.facecolor": face,
+            "text.color": text_col,
+            "axes.labelcolor": text_col,
+            "axes.edgecolor": text_col,
+            "xtick.color": text_col,
+            "ytick.color": text_col,
+            "grid.color": grid_col,
+            "lines.linewidth": 2.2,
+            "axes.linewidth": 1.2,
+            "axes.prop_cycle": cycler(color=palette),
+            "svg.fonttype": "path",  # Lock typography for Remotion/web overlays
+        }
+    )
+    return cfg
+
+
+def create_comms_figure(profile: str = "email_600"):
+    """Create a locked-pixel matplotlib Figure & Axes sized for a Comms profile."""
+    import matplotlib.pyplot as plt
+
+    cfg = apply_comms_theme(profile)
+    w_in = cfg["width_px"] / cfg["dpi"]
+    h_in = cfg["height_px"] / cfg["dpi"]
+    fig, ax = plt.subplots(figsize=(w_in, h_in), dpi=cfg["dpi"])
+    m = cfg["margins"]
+    fig.subplots_adjust(left=m["left"], right=m["right"], top=m["top"], bottom=m["bottom"])
+    return fig, ax, cfg
+
+
+def save_comms_figure(fig, output_stem: str | Path, profile: str = "email_600") -> Tuple[Path, ...]:
+    """Save a fixed-pixel Comms figure without bbox_inches='tight' so social dimensions stay locked."""
+    if profile not in COMMS_PROFILES:
+        raise ValueError(f"Unknown comms profile '{profile}'")
+    cfg = COMMS_PROFILES[profile]
+    stem = Path(output_stem)
+    stem.parent.mkdir(parents=True, exist_ok=True)
+    transparent = cfg["facecolor"] == "none"
+    saved = []
+    for fmt in cfg["formats"]:
+        target = stem.with_suffix(f".{fmt}")
+        fig.savefig(
+            target,
+            dpi=cfg["dpi"],
+            transparent=transparent,
+            facecolor="none" if transparent else cfg["facecolor"],
+        )
+        saved.append(target)
+    return tuple(saved)
+

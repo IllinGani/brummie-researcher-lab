@@ -42,6 +42,9 @@ STALE_AGENTS = (
 )
 
 EXPECTED_SKILLS = {
+    "comms-brand-studio",
+    "comms-fact-language-audit",
+    "html-newsletter-and-web",
     "lab-reference-library",
     "mixed-methods-triangulation",
     "peer-review-and-rebuttal",
@@ -53,6 +56,7 @@ EXPECTED_SKILLS = {
     "scientific-figure-generator",
     "systematic-review-protocol",
     "uk-grant-and-impact",
+    "video-reels-pipeline",
     "word-manuscript-prep",
 }
 
@@ -65,7 +69,7 @@ def run_cmd(cmd: List[str], env: Dict[str, str] | None = None, expect_ok: bool =
 
 
 def test_1_json_and_roster() -> None:
-    print("[1/10] Validating JSON configs & 1-to-1 specialist roster sync...")
+    print("[1/11] Validating JSON configs & 1-to-1 specialist roster sync...")
     for rel in ("plugin.json", "mcp_config.json", "hooks.json", "ui/package.json"):
         p = PLUGIN_ROOT / rel
         assert p.is_file(), f"Missing {rel}"
@@ -87,7 +91,7 @@ def test_1_json_and_roster() -> None:
             f"Unquoted '#' in YAML description of {p.name}"
         )
         agent_ids.add(p.stem)
-    assert len(agent_ids) == 10, f"Expected 10 agents, got {len(agent_ids)}"
+    assert len(agent_ids) == 14, f"Expected 14 agents (10 Floor 1 + 4 Floor 2), got {len(agent_ids)}"
 
     srv_txt = (PLUGIN_ROOT / "server/lab_mcp_server.py").read_text(encoding="utf-8")
     srv_ids = set(re.findall(r'"id":\s*"([a-z-]+)"', srv_txt.split("SPECIALIST_IDS")[0]))
@@ -106,7 +110,7 @@ def test_1_json_and_roster() -> None:
 
 
 def test_2_skills_and_stale_refs() -> None:
-    print("[2/10] Auditing all 12 skills/*/SKILL.md frontmatters & stale refs...")
+    print("[2/11] Auditing all 16 skills/*/SKILL.md frontmatters & stale refs...")
     skills_dir = PLUGIN_ROOT / "skills"
     found = {p.name for p in skills_dir.iterdir() if p.is_dir() and not p.name.startswith(".")}
     assert found == EXPECTED_SKILLS, f"Skills mismatch: found={sorted(found)} expected={sorted(EXPECTED_SKILLS)}"
@@ -132,7 +136,7 @@ def test_2_skills_and_stale_refs() -> None:
 
 
 def test_3_python_syntax_and_workflows() -> None:
-    print("[3/10] Checking Python 3.9 compilation & workflow script syntax...")
+    print("[3/11] Checking Python 3.9 compilation & workflow script syntax...")
     py_files = [
         p for p in PLUGIN_ROOT.rglob("*.py")
         if "node_modules" not in p.parts and ".venv" not in p.parts
@@ -152,7 +156,7 @@ def test_3_python_syntax_and_workflows() -> None:
 
 
 def test_4_bundle_and_leak_scan() -> None:
-    print("[4/10] Checking UI bundle CSP safety & zero personal path leaks...")
+    print("[4/11] Checking UI bundle CSP safety & zero personal path leaks...")
     bundle = PLUGIN_ROOT / "ui/dist/lab.html"
     assert bundle.is_file() and bundle.stat().st_size > 100_000
     btxt = bundle.read_text(encoding="utf-8")
@@ -171,7 +175,7 @@ def test_4_bundle_and_leak_scan() -> None:
 
 
 def test_5_docx_and_preflight() -> None:
-    print("[5/10] Testing md_to_academic_docx.py and preflight_check.py...")
+    print("[5/11] Testing md_to_academic_docx.py and preflight_check.py...")
     docx_script = PLUGIN_ROOT / "skills/word-manuscript-prep/scripts/md_to_academic_docx.py"
     pf_script = PLUGIN_ROOT / "skills/word-manuscript-prep/scripts/preflight_check.py"
 
@@ -203,11 +207,20 @@ def test_5_docx_and_preflight() -> None:
         res_bad = run_cmd([sys.executable, str(pf_script), str(bad_md), "--max-words", "5", "--no-library-check", "--forbidden", "organization"], expect_ok=False)
         assert res_bad.returncode == 2
         assert "em-dash" in res_bad.stdout and "placeholder" in res_bad.stdout and "mobile" in res_bad.stdout
-    print("  OK .docx OOXML integrity & preflight gate (word cap, em-dash, placeholder, PII, forbidden terms)")
+
+        # Test printed A4 page-budget estimator (--target-pages)
+        long_md = tp / "long_brief.md"
+        long_prose = " ".join(["evidence"] * 900)
+        long_table = "\n".join(["| Col A | Col B |", "| :--- | :--- |"] + [f"| Row {i} | Val {i} |" for i in range(10)])
+        long_refs = "\n".join(f"{i}. Author A. Paper {i}. J Test. 2024;1:1." for i in range(1, 13))
+        long_md.write_text(f"# Long Brief\n\n## Methods\n\n{long_prose}\n\n{long_table}\n\n## References\n\n{long_refs}\n", encoding="utf-8")
+        res_pg = run_cmd([sys.executable, str(pf_script), str(long_md), "--preset", "brief", "--target-pages", "2", "--no-library-check", "--strict"], expect_ok=False)
+        assert res_pg.returncode == 2 and "Estimated printed length" in res_pg.stdout and "exceeds --target-pages 2" in res_pg.stdout, res_pg.stdout
+    print("  OK .docx OOXML integrity & preflight gate (word cap, page budget, em-dash, placeholder, PII, forbidden terms)")
 
 
 def test_6_plot_theme() -> None:
-    print("[6/10] Testing brummie_plot_theme.py constants & helpers...")
+    print("[6/11] Testing brummie_plot_theme.py constants & helpers...")
     plot_script = PLUGIN_ROOT / "skills/scientific-figure-generator/scripts/brummie_plot_theme.py"
     spec = importlib.util.spec_from_file_location("brummie_plot_theme", plot_script)
     assert spec and spec.loader
@@ -218,8 +231,17 @@ def test_6_plot_theme() -> None:
 
 
 def test_7_lab_library() -> None:
-    print("[7/10] Testing lab_library.py (Mendeley .ris/.bib, DOI clean, prefix search, audit)...")
+    print("[7/11] Testing lab_library.py (Mendeley .ris/.bib, DOI clean, earliest year, update, prefix search)...")
     lib_script = PLUGIN_ROOT / "skills/lab-reference-library/scripts/lab_library.py"
+    spec = importlib.util.spec_from_file_location("lab_library_testmod", lib_script)
+    assert spec and spec.loader
+    lib_mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(lib_mod)
+    assert lib_mod._extract_crossref_year({
+        "published-print": {"date-parts": [[2020, 2, 1]]},
+        "published-online": {"date-parts": [[2019, 11, 20]]},
+        "issued": {"date-parts": [[2020]]},
+    }) == "2019", "Expected earliest CrossRef year (2019) to beat later print issue year (2020)"
     with tempfile.TemporaryDirectory(prefix="brummie_lib_") as tmp:
         tp = Path(tmp)
         lib_dir = tp / "lib"
@@ -274,11 +296,20 @@ def test_7_lab_library() -> None:
         ing_file.write_text("10.2196/23021 | Pozzar 2020 JMIR bot study\n", encoding="utf-8")
         res_ing = run_cmd([sys.executable, str(lib_script), "--library-dir", str(lib_dir), "ingest", str(ing_file), "--project", "survey-qa", "--offline"])
         assert "1 added" in res_ing.stdout, res_ing.stdout
-    print("  OK Mendeley .ris/.bib import, SAGE/Springer DOI cleaning, batch ingest & prefix search passed")
+
+        # Test `update` subcommand (--year, --add-tags, --rename-key)
+        res_up = run_cmd([
+            sys.executable, str(lib_script), "--library-dir", str(lib_dir),
+            "update", "salinas2023_detecting", "--year", "2022", "--add-tags", "method-qa", "--rename-key", "salinas2022_detecting",
+        ])
+        assert "[UPDATED] salinas2022_detecting" in res_up.stdout and "2022" in res_up.stdout, res_up.stdout
+        bib_txt = (lib_dir / "library.bib").read_text(encoding="utf-8")
+        assert "@article{salinas2022_detecting," in bib_txt and "year = {2022}" in bib_txt
+    print("  OK Mendeley .ris/.bib import, DOI cleaning, earliest-year logic, update CLI, batch ingest & prefix search passed")
 
 
 def test_8_quant_toolkits() -> None:
-    print("[8/10] Testing survey_qa_audit.py and table1_to_docx.py...")
+    print("[8/11] Testing survey_qa_audit.py and table1_to_docx.py...")
     qa_script = PLUGIN_ROOT / "skills/quant-stats-pipeline/scripts/survey_qa_audit.py"
     t1_script = PLUGIN_ROOT / "skills/quant-stats-pipeline/scripts/table1_to_docx.py"
 
@@ -320,7 +351,7 @@ def test_8_quant_toolkits() -> None:
 
 
 def test_9_icm_workspace() -> None:
-    print("[9/10] Testing init_research_workspace.py (init + walk-test)...")
+    print("[9/11] Testing init_research_workspace.py (init + walk-test)...")
     icm_script = PLUGIN_ROOT / "skills/research-workspace-icm/scripts/init_research_workspace.py"
     with tempfile.TemporaryDirectory(prefix="brummie_icm_") as tmp:
         proj = Path(tmp) / "phd_ch3"
@@ -331,7 +362,7 @@ def test_9_icm_workspace() -> None:
 
 
 def test_10_hook_and_mcp_server() -> None:
-    print("[10/10] Testing track_lab_activity.py hook & lab_mcp_server.py Files/Library protocol...")
+    print("[10/11] Testing track_lab_activity.py hook & lab_mcp_server.py Files/Library protocol...")
     hook = PLUGIN_ROOT / "hooks/track_lab_activity.py"
     server = PLUGIN_ROOT / "server/lab_mcp_server.py"
 
@@ -341,6 +372,11 @@ def test_10_hook_and_mcp_server() -> None:
         rep_docx = tp / "my_project" / "Report_Final.docx"
         rep_docx.parent.mkdir(parents=True)
         rep_docx.write_bytes(b"PK\x03\x04dummy")
+        # Also verify programmatic sibling auto-discovery in 04_approved_renders/ + comms department tagging!
+        renders_dir = tp / "my_project" / "04_approved_renders"
+        renders_dir.mkdir(parents=True)
+        (renders_dir / "demo_slide_01.png").write_bytes(b"\x89PNG\r\n\x1a\ndummy")
+        (renders_dir / "demo_carousel_preview.html").write_text("<html><body>preview</body></html>", encoding="utf-8")
 
         env = dict(os.environ, PLUGIN_DATA=str(data_dir), BRUMMIE_LAB_LIBRARY_DIR=str(tp / "empty_lib"))
         payload = {
@@ -376,9 +412,109 @@ def test_10_hook_and_mcp_server() -> None:
         snap = lines[1]["result"]["structuredContent"]
         fnames = [f["name"] for f in snap.get("files") or []]
         assert "Report_Final.docx" in fnames, f"Expected Report_Final.docx in Files tab, got {fnames}"
+        assert "demo_slide_01.png" in fnames and "demo_carousel_preview.html" in fnames, f"Expected auto-discovered Comms renders in Files tab, got {fnames}"
+        comms_files = [f for f in snap.get("files") or [] if f.get("department") == "comms"]
+        assert len(comms_files) >= 2, f"Expected comms department tagging, got {snap.get('files')}"
         assert "library" in snap
+        assert "brands" in snap and len(snap["brands"]) >= 1
+        assert snap["stats"]["total_specialists"] == 14
         assert lines[2]["result"]["isError"] is True, "Expected non-library URL to be rejected by allowlist!"
-    print("  OK hook multi-path run_command capture, MCP get_lab_state & open_library_url allowlist verified")
+    print("  OK hook multi-path run_command capture, MCP get_lab_state (2 floors + brands) & allowlist verified")
+
+
+def test_11_comms_studio_toolkits() -> None:
+    print("[11/11] Testing Floor 2 Comms Studio CLIs (brand_kit, tool_adapter, Brevo preflight, video, language_audit)...")
+    bk_script = PLUGIN_ROOT / "skills/comms-brand-studio/scripts/brand_kit.py"
+    rc_script = PLUGIN_ROOT / "skills/comms-brand-studio/scripts/render_carousel.py"
+    ta_script = PLUGIN_ROOT / "skills/comms-brand-studio/scripts/tool_adapter.py"
+    nl_script = PLUGIN_ROOT / "skills/html-newsletter-and-web/scripts/newsletter_preflight.py"
+    vid_script = PLUGIN_ROOT / "skills/video-reels-pipeline/scripts/video_edit_toolkit.py"
+    la_script = PLUGIN_ROOT / "skills/comms-fact-language-audit/scripts/language_audit.py"
+    theme_script = PLUGIN_ROOT / "skills/scientific-figure-generator/scripts/brummie_plot_theme.py"
+
+    # Verify comms plot profiles loaded cleanly
+    spec = importlib.util.spec_from_file_location("brummie_plot_theme_comms", str(theme_script))
+    mod = importlib.util.module_from_spec(spec)
+    assert spec and spec.loader
+    spec.loader.exec_module(mod)
+    assert {"email_600", "carousel_4x5", "reel_9x16_dark", "reel_9x16_transparent"} <= set(mod.COMMS_PROFILES.keys())
+    assert mod.COMMS_PROFILES["email_600"]["formats"] == ("png",)
+
+    with tempfile.TemporaryDirectory(prefix="brummie_comms_") as tmp:
+        tp = Path(tmp)
+        env = dict(os.environ, BRUMMIE_COMMS_DIR=str(tp / "empty_comms"))
+
+        # 1. brand_kit.py fallback to example-brand + validate + css + scaffold
+        r_list = run_cmd([sys.executable, str(bk_script), "list"], env=env)
+        assert "example-brand" in r_list.stdout
+        run_cmd([sys.executable, str(bk_script), "validate", "example-brand"], env=env)
+        r_rem = run_cmd([sys.executable, str(bk_script), "validate", "example-brand", "--require-remotion-licence"], env=env, expect_ok=False)
+        assert r_rem.returncode == 1 and "remotion_licensed" in r_rem.stdout
+        css_p = tp / "tokens.css"
+        run_cmd([sys.executable, str(bk_script), "css", "example-brand", "--out", str(css_p)], env=env)
+        assert "--brand-primary:" in css_p.read_text(encoding="utf-8")
+        camp_dir = tp / "camp"
+        run_cmd([sys.executable, str(bk_script), "scaffold-campaign", "example-brand", str(camp_dir)], env=env)
+        assert (camp_dir / "04_approved_renders").is_dir()
+
+        # 2. tool_adapter.py & render_carousel.py (HTML preview mode)
+        r_ta = run_cmd([sys.executable, str(ta_script), "--brand", "example-brand"], env=env)
+        ta_json = json.loads(r_ta.stdout)
+        assert "ffmpeg" in ta_json and "reel_machine" in ta_json and "remotion" in ta_json
+        spec_p = tp / "slides_spec.json"
+        spec_p.write_text(json.dumps({"title": "Test Deck", "slides": [{"eyebrow": "TEST", "headline": "Slide One", "body": "Body"}]}), encoding="utf-8")
+        run_cmd([sys.executable, str(rc_script), str(spec_p), "--brand", "example-brand", "--out-dir", str(camp_dir / "04_approved_renders"), "--stem", "test_deck"], env=env)
+        assert (camp_dir / "04_approved_renders" / "test_deck_preview.html").is_file()
+
+        # 3. newsletter_preflight.py: reject CSS var + SVG; pass clean Brevo HTML + preview
+        bad_html = tp / "bad.html"
+        bad_html.write_text("<div style='color:var(--brand-primary)'><svg></svg><img src='a.png'></div>", encoding="utf-8")
+        r_bad_nl = run_cmd([sys.executable, str(nl_script), str(bad_html)], env=env, expect_ok=False)
+        assert r_bad_nl.returncode == 1 and "CSS custom properties" in r_bad_nl.stdout and "<svg>" in r_bad_nl.stdout
+
+        good_html = tp / "good.html"
+        good_html.write_text(
+            "<html><body><table width='600' style='max-width:600px'><tr><td>"
+            "<a href='{{ mirror }}'>View</a><img src='chart.png' alt='Event study chart'>"
+            "<p>Plain public health update.</p>"
+            "<a href='https://example.org/privacy'>Privacy Notice</a> <a href='{{ unsubscribe }}'>Unsubscribe</a>"
+            "</td></tr></table></body></html>",
+            encoding="utf-8",
+        )
+        run_cmd([sys.executable, str(nl_script), str(good_html), "--brand", "example-brand", "--preview"], env=env)
+        assert (tp / "good_preview.html").is_file()
+
+        # 4. video_edit_toolkit.py duration estimator
+        sc_p = tp / "script.txt"
+        sc_p.write_text(" ".join(["word"] * 145), encoding="utf-8")
+        r_est = run_cmd([sys.executable, str(vid_script), "estimate-time", str(sc_p)], env=env)
+        assert json.loads(r_est.stdout)["estimated_seconds"] == 60.0
+
+        # 5. language_audit.py: quote-aware Words Matter + orphan numbers + safeguarding gate
+        bad_copy = tp / "bad_copy.md"
+        bad_copy.write_text(
+            "Problem gamblers face double the risk and 42% report gambling harm.",
+            encoding="utf-8",
+        )
+        r_la_bad = run_cmd([sys.executable, str(la_script), str(bad_copy), "--strictness", "strict-academic", "--json"], env=env, expect_ok=False)
+        la_bad = json.loads(r_la_bad.stdout)
+        assert la_bad["verdict"] == "BLOCK"
+        assert any("No-Orphan-Numbers" in e for e in la_bad["errors"])
+        assert any("Denominator-free" in e for e in la_bad["errors"])
+        assert any("Safeguarding" in e for e in la_bad["errors"])
+
+        quote_copy = tp / "quote_copy.md"
+        quote_copy.write_text(
+            "People harmed by gambling report wider health impacts (baseline 2% rising to 4%, @biggar2026_developing). "
+            "One contributor shared: \"I personally called myself a gambling addict when seeking help.\" "
+            "Free UK support is available 24/7 via the National Gambling Helpline on 0808 8020 133.",
+            encoding="utf-8",
+        )
+        r_la_q = run_cmd([sys.executable, str(la_script), str(quote_copy), "--strictness", "strict-academic", "--json"], env=env)
+        la_q = json.loads(r_la_q.stdout)
+        assert la_q["verdict"] == "PASS", f"Expected PASS with quote-aware check, got {la_q}"
+        assert len(la_q["quote_checks"]) >= 1
+    print("  OK Floor 2 brand_kit, tool_adapter, Brevo preflight, video estimator, comms plots & quote-aware Words Matter QA passed")
 
 
 if __name__ == "__main__":
@@ -393,4 +529,5 @@ if __name__ == "__main__":
     test_8_quant_toolkits()
     test_9_icm_workspace()
     test_10_hook_and_mcp_server()
-    print(f"\nALL 10 BRUMMIE RESEARCHER LAB REGRESSION SUITES PASSED in {time.time() - t0:.2f}s!")
+    test_11_comms_studio_toolkits()
+    print(f"\nALL 11 BRUMMIE RESEARCHER LAB REGRESSION SUITES PASSED in {time.time() - t0:.2f}s!")

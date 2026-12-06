@@ -1,0 +1,69 @@
+{
+  "id": "words-matter-gambling",
+  "name": "Words Matter: Respectful & Non-Stigmatising Reporting on Gambling Harms",
+  "source_citation": "Biggar B, Wardle H (2026). Developing Words Matter: a language guide for respectful and non-stigmatizing reporting on gambling harms. International Gambling Studies. DOI: 10.1080/14459795.2026.2727848",
+  "source_doi": "10.1080/14459795.2026.2727848",
+  "companion_doi": "10.36399/gla.pubs.330660",
+  "domain_tags": ["gambling-harms", "stigma", "person-first", "commercial-determinants"],
+  "topic_triggers": [
+    "gambling", "betting", "bookmaker", "casino", "slots", "pgsi", "fixed odds", "loot box"
+  ],
+  "safeguarding": {
+    "required_when_triggered": true,
+    "helplines_uk": [
+      "National Gambling Helpline (GamCare): 0808 8020 133 (free, 24/7)",
+      "NHS Gambling Support Services",
+      "Samaritans (if referencing suicide/distress): 116 123 (free, 24/7)"
+    ]
+  },
+  "terms": [
+    {
+      "pattern": "\\bproblem gambler(s)?\\b",
+      "principle": "P1",
+      "severity": "error",
+      "quote_aware": true,
+      "replacement": "people who experience gambling harms / person harmed by gambling",
+      "rationale": "Labels the person as a problem rather than the gambling product or harm (Biggar & Wardle 2026, P1)."
+    },
+    {
+      "pattern": "\\bproblem gambling\\b",
+      "principle": "P1",
+      "severity": "warning",
+      "quote_aware": true,
+      "replacement": "gambling harms (or explicitly define PGSI score >= 8 first when reporting PGSI categories)",
+      "rationale": "Avoid outside explicit PGSI >= 8 measurement explanations (Biggar & Wardle 2026, P1)."
+    },
+    {
+      "pattern": "\\bgambling addict(s)?\\b",
+      "principle": "P1/P3",
+      "severity": "error",
+      "quote_aware": true,
+      "replacement": "person harmed by gambling / person experiencing gambling disorder",
+      "rationale": "Stigmatising third-party label; retain only inside consented direct self-identification quotes (Biggar & Wardle 2026, P1-P3)."
+    },
+    {
+      "pattern": "\\b(responsible gambling|safer gambling|when the fun stops,? stop)\\b",
+      "principle": "P4/P5",
+      "severity": "warning",
+      "quote_aware": true,
+      "replacement": "gambling harm prevention / public health regulation of gambling products",
+      "rationale": "Industry-derived individual-responsibility framing reinforces stigma and deflects from commercial determinants (Biggar & Wardle 2026)."
+    },
+    {
+      "pattern": "\\b(gambling epidemic|hooked on betting|ruined lives|lost everything)\\b",
+      "principle": "P5/P8",
+      "severity": "warning",
+      "quote_aware": true,
+      "replacement": "specific, non-sensational evidence of prevalence and wider harms alongside recovery/support pathways",
+      "rationale": "Sensationalised or fatalistic framing can distress readers and deter help-seeking (Biggar & Wardle 2026, P5 & P8)."
+    },
+    {
+      "pattern": "\\bsafe and fun for the majority\\b",
+      "principle": "P6",
+      "severity": "error",
+      "quote_aware": true,
+      "replacement": "acknowledge population-wide product risks without minimising scale of harm",
+      "rationale": "Downplaying prevalence normalises risky products and stigmatises people harmed by gambling (Biggar & Wardle 2026, P6)."
+    }
+  ]
+}

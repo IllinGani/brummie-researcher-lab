@@ -3,7 +3,7 @@
 
 Stores a single private, deduplicated personal bibliography outside the plugin repo
 (default: ~/.gemini/brummie-lab-library/, override via BRUMMIE_LAB_LIBRARY_DIR or
---library-dir) so all 10 lab specialists across every workspace can search, cite,
+--library-dir) so all 14 lab specialists across every workspace can search, cite,
 and audit verified references without leaking private files to GitHub.
 
 Supports:
@@ -35,7 +35,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 
 DEFAULT_LIBRARY_DIR = Path.home() / ".gemini" / "brummie-lab-library"
-USER_AGENT = "BrummieResearcherLab/1.5.1 (https://illingani.co.uk; mailto:research@illingani.co.uk)"
+USER_AGENT = "BrummieResearcherLab/2.0.0 (https://illingani.co.uk; mailto:research@illingani.co.uk)"
 
 STOPWORDS = {
     "a", "an", "the", "of", "in", "on", "for", "to", "and", "or", "with",
@@ -302,6 +302,36 @@ def _http_get_json(url: str, timeout: int = 12) -> Optional[Dict[str, Any]]:
         return None
 
 
+def _extract_crossref_year(msg: Dict[str, Any]) -> str:
+    """Return earliest valid publication year across CrossRef publication date fields.
+
+    Prefers the earliest valid 4-digit year across published-online, published-print,
+    published, and issued so online-first articles do not drift to a later print issue year.
+    Falls back to 'created' only when no publication date field is populated.
+    """
+    candidates: List[int] = []
+    for field in ("published-online", "published-print", "published", "issued"):
+        parts = ((msg.get(field) or {}).get("date-parts") or [[]])[0]
+        if parts and parts[0]:
+            try:
+                yr = int(parts[0])
+                if 1800 <= yr <= 2100:
+                    candidates.append(yr)
+            except (TypeError, ValueError):
+                pass
+    if candidates:
+        return str(min(candidates))
+    parts = ((msg.get("created") or {}).get("date-parts") or [[]])[0]
+    if parts and parts[0]:
+        try:
+            yr = int(parts[0])
+            if 1800 <= yr <= 2100:
+                return str(yr)
+        except (TypeError, ValueError):
+            pass
+    return ""
+
+
 def fetch_crossref_doi(doi: str) -> Optional[Dict[str, Any]]:
     clean = _normalize_doi(doi)
     if not clean:
@@ -321,12 +351,7 @@ def fetch_crossref_doi(doi: str) -> Optional[Dict[str, Any]]:
         if fam:
             authors.append(f"{fam}, {giv}".strip(", "))
 
-    year = ""
-    for field in ("published-print", "published-online", "issued", "created"):
-        parts = ((msg.get(field) or {}).get("date-parts") or [[]])[0]
-        if parts and parts[0]:
-            year = str(parts[0])
-            break
+    year = _extract_crossref_year(msg)
 
     titles = msg.get("title") or []
     journals = msg.get("container-title") or []
@@ -1271,6 +1296,81 @@ def cmd_ingest(lib: LabLibrary, args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_update(lib: LabLibrary, args: argparse.Namespace) -> int:
+    """Patch metadata fields or tags on an existing library entry by citekey."""
+    data = lib.load()
+    entries: List[Dict[str, Any]] = data.get("entries") or []
+    target_key = args.citekey.strip().lower()
+    hit = next((e for e in entries if (e.get("citekey") or "").lower() == target_key), None)
+    if hit is None:
+        print(f"Citekey not found in library: {args.citekey}", file=sys.stderr)
+        return 2
+
+    changed: List[str] = []
+    scalar_fields = (
+        ("year", args.year),
+        ("title", args.title),
+        ("journal", args.journal),
+        ("journal_abbrev", args.journal_abbrev),
+        ("volume", args.volume),
+        ("issue", args.issue),
+        ("pages", args.pages),
+        ("pmid", args.pmid),
+        ("url", args.url),
+        ("notes", args.notes),
+    )
+    for field, val in scalar_fields:
+        if val is not None:
+            hit[field] = _clean_text(val)
+            changed.append(f"{field}={hit[field]!r}")
+
+    if args.doi is not None:
+        hit["doi"] = _normalize_doi(args.doi)
+        changed.append(f"doi={hit['doi']!r}")
+
+    if args.add_tags:
+        cur_tags = hit.setdefault("tags", [])
+        for t in _parse_tags_arg(args.add_tags):
+            if t not in cur_tags:
+                cur_tags.append(t)
+                changed.append(f"+tag:{t}")
+
+    if args.remove_tags:
+        rem = set(_parse_tags_arg(args.remove_tags))
+        before = list(hit.get("tags") or [])
+        hit["tags"] = [t for t in before if t not in rem]
+        for t in sorted(rem & set(before)):
+            changed.append(f"-tag:{t}")
+
+    if args.add_projects:
+        cur_proj = hit.setdefault("projects", [])
+        for p in _parse_tags_arg(args.add_projects):
+            if p not in cur_proj:
+                cur_proj.append(p)
+                changed.append(f"+project:{p}")
+
+    if args.rename_key:
+        new_key = re.sub(r"[^a-zA-Z0-9_\-]", "", args.rename_key.strip())
+        if not new_key:
+            print("Invalid --rename-key value.", file=sys.stderr)
+            return 2
+        if any(e is not hit and (e.get("citekey") or "").lower() == new_key.lower() for e in entries):
+            print(f"Target citekey already exists: {new_key}", file=sys.stderr)
+            return 2
+        old_key = hit.get("citekey")
+        hit["citekey"] = new_key
+        changed.append(f"citekey:{old_key}->{new_key}")
+
+    if not changed:
+        print(f"No changes requested for {hit.get('citekey')}.")
+        return 0
+
+    lib.save(data)
+    print(f"[UPDATED] {hit['citekey']} ({', '.join(changed)})")
+    print(f"  {format_vancouver(hit)}")
+    return 0
+
+
 def cmd_stats(lib: LabLibrary, _args: argparse.Namespace) -> int:
     data = lib.load()
     entries = data.get("entries") or []
@@ -1347,6 +1447,24 @@ def build_parser() -> argparse.ArgumentParser:
     p_ing.add_argument("--added-by", default="lab-administrator")
     p_ing.add_argument("--offline", action="store_true", help="Store without live lookup (for testing/offline staging)")
 
+    p_u = sub.add_parser("update", help="Patch metadata fields, tags, or citekey on an existing entry")
+    p_u.add_argument("citekey", help="Existing citekey to update")
+    p_u.add_argument("--year")
+    p_u.add_argument("--title")
+    p_u.add_argument("--journal")
+    p_u.add_argument("--journal-abbrev")
+    p_u.add_argument("--volume")
+    p_u.add_argument("--issue")
+    p_u.add_argument("--pages")
+    p_u.add_argument("--doi")
+    p_u.add_argument("--pmid")
+    p_u.add_argument("--url")
+    p_u.add_argument("--notes")
+    p_u.add_argument("--add-tags", help="Comma-separated topic tags to add")
+    p_u.add_argument("--remove-tags", help="Comma-separated topic tags to remove")
+    p_u.add_argument("--add-projects", help="Comma-separated project slugs to add")
+    p_u.add_argument("--rename-key", help="Optional new citekey")
+
     sub.add_parser("stats", help="Show reference library summary statistics")
     return p
 
@@ -1358,6 +1476,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     dispatch = {
         "init": cmd_init,
         "add": cmd_add,
+        "update": cmd_update,
         "import-mendeley": cmd_import_mendeley,
         "ingest": cmd_ingest,
         "search": cmd_search,

@@ -572,8 +572,9 @@ def main() -> None:
     parser.add_argument("--subtitle", default=None, help="Optional italic masthead subtitle line below Heading 1.")
     parser.add_argument("--footer-left", default="Brummie Researcher Lab", help="Left-aligned footer text.")
     parser.add_argument("--check-no-emdash", action="store_true", help="Exit non-zero if em-dashes are found in input.")
-    parser.add_argument("--preflight", action="store_true", help="Run full pre-flight quality gate (word count, UK English, citations, PII) before export.")
+    parser.add_argument("--preflight", action="store_true", help="Run full pre-flight quality gate (word count, page budget, UK English, citations, PII) before export.")
     parser.add_argument("--max-words", type=int, default=None, help="Maximum allowed body word count (used with --preflight).")
+    parser.add_argument("--target-pages", type=float, default=None, help="Target printed A4 page count (used with --preflight).")
     parser.add_argument("--us-english", action="store_true", help="Allow US English spelling during --preflight.")
     parser.add_argument("--forbidden", default="", help="Comma-separated confidential terms to block during --preflight.")
     args = parser.parse_args()
@@ -592,8 +593,13 @@ def main() -> None:
             max_words=args.max_words,
             us_english=args.us_english,
             forbidden=forbidden,
+            preset=args.preset,
+            target_pages=args.target_pages,
         )
-        print(f"Pre-flight: body_words={res['body_words']}, errors={len(res['errors'])}, warnings={len(res['warnings'])}")
+        print(
+            f"Pre-flight: body_words={res['body_words']}, est_pages={res['estimated_pages']:.1f}, "
+            f"errors={len(res['errors'])}, warnings={len(res['warnings'])}"
+        )
         for e in res["errors"]:
             sys.stderr.write(f"[PREFLIGHT ERROR] {e}\n")
         for w in res["warnings"]:

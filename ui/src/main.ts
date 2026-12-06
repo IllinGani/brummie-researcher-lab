@@ -6,10 +6,11 @@ import {
 } from '@modelcontextprotocol/ext-apps';
 import { z } from 'zod';
 import { createIdleSnapshot, DemoController } from './demo';
-import { PixelLabRenderer, VIRTUAL_H, VIRTUAL_W } from './pixelLabRenderer';
+import { FLAT_W, PixelLabRenderer, VIRTUAL_H, VIRTUAL_W, type LabViewMode } from './pixelLabRenderer';
 import type {
   AnimatedPacket,
   ArrivalRipple,
+  BrandKitSummary,
   CompletionSparkle,
   LabAgent,
   LabFile,
@@ -22,11 +23,37 @@ import type {
 
 let snapshot: LabSnapshot = createIdleSnapshot();
 let liveSnapshot: LabSnapshot = createIdleSnapshot();
+let viewMode: LabViewMode = ((): LabViewMode => {
+  try {
+    return window.localStorage.getItem('brummieLabViewMode') === 'flat' ? 'flat' : 'floors';
+  } catch {
+    return 'floors';
+  }
+})();
+let activeFloor: 1 | 2 = 1;
 let selectedAgentId: string = 'pi';
 let hoveredAgentId: string | null = null;
 let libraryHovered = false;
+let stairsHovered = false;
+let wallSwitchHovered = false;
+let brandWallHovered = false;
+let styleShelfHovered = false;
 let activeTab: 'comms' | 'files' | 'library' | 'inspector' = 'comms';
+let commsFloorFilter: 'all' | '1' | '2' = 'all';
+let expandedCommIds = new Set<string>();
+let lastSeenCommsCount = 0;
+let filesDeptFilter: 'all' | 'research' | 'comms' = 'all';
+let libraryViewMode: 'refs' | 'brands' = 'refs';
 let selectedProjectFilter: string = 'all';
+let canvasZoom = 1;
+let canvasPanX = 0;
+let canvasPanY = 0;
+let isPanningCanvas = false;
+let panDidDrag = false;
+let panStartX = 0;
+let panStartY = 0;
+let panOriginX = 0;
+let panOriginY = 0;
 let librarySearchQuery = '';
 let libraryTagFilter = 'all';
 let libraryVerifiedOnly = false;
@@ -68,6 +95,19 @@ root.innerHTML = `
         </div>
       </div>
       <div class="lab-controls">
+        <div class="floor-switcher" role="tablist" aria-label="Switch building floor or flat view">
+          <button class="floor-btn floor-1 active" id="floor-1-btn" type="button" title="Floor 1: Research Lab">
+            <span>Fl 1 · Lab</span>
+            <span class="floor-badge" id="floor-1-badge">0</span>
+          </button>
+          <button class="floor-btn floor-2" id="floor-2-btn" type="button" title="Floor 2: Creative Comms Studio">
+            <span>Fl 2 · Studio</span>
+            <span class="floor-badge" id="floor-2-badge">0</span>
+          </button>
+          <button class="floor-btn" id="view-mode-btn" type="button" title="Toggle 2-Floor vs Flat panoramic view (or flip the switch on the wall!)">
+            <span id="view-mode-label">Flat</span>
+          </button>
+        </div>
         <span class="status-pill" id="status-pill">
           <span class="status-dot"></span>
           <span id="status-text">IDLE</span>
@@ -81,8 +121,13 @@ root.innerHTML = `
 
     <main class="lab-body">
       <section class="stage-col">
-        <div class="canvas-wrap">
+        <div class="canvas-wrap" id="canvas-wrap">
           <canvas id="lab-canvas" class="lab-canvas"></canvas>
+          <div class="zoom-hud" aria-label="Zoom and pan controls">
+            <button class="zoom-btn" id="zoom-out-btn" type="button" title="Zoom out (−)">−</button>
+            <button class="zoom-btn zoom-readout" id="zoom-reset-btn" type="button" title="Reset zoom & pan (100%)">100%</button>
+            <button class="zoom-btn" id="zoom-in-btn" type="button" title="Zoom in (+)">+</button>
+          </div>
         </div>
         <div class="roster-strip" id="roster-strip"></div>
       </section>
@@ -106,6 +151,12 @@ root.innerHTML = `
 
 const titleEl = document.getElementById('lab-title')!;
 const subtitleEl = document.getElementById('lab-subtitle')!;
+const floor1Btn = document.getElementById('floor-1-btn') as HTMLButtonElement;
+const floor2Btn = document.getElementById('floor-2-btn') as HTMLButtonElement;
+const viewModeBtn = document.getElementById('view-mode-btn') as HTMLButtonElement;
+const viewModeLabelEl = document.getElementById('view-mode-label')!;
+const floor1BadgeEl = document.getElementById('floor-1-badge')!;
+const floor2BadgeEl = document.getElementById('floor-2-badge')!;
 const statusPillEl = document.getElementById('status-pill')!;
 const statusTextEl = document.getElementById('status-text')!;
 const sessionSelectEl = document.getElementById('session-select') as HTMLSelectElement;
@@ -139,7 +190,7 @@ function formatBytes(bytes: number): string {
 }
 
 const ToggleAuxPaneResult = z.object({ isError: z.boolean().optional() }).passthrough();
-const NATIVE_FIRST_EXTS = new Set(['.docx', '.pdf', '.xlsx', '.xls']);
+const NATIVE_FIRST_EXTS = new Set(['.docx', '.pdf', '.xlsx', '.xls', '.html', '.mp4', '.mov']);
 
 async function openLabDeliverable(filePath: string, reveal: boolean): Promise<void> {
   if (!connectedToHost) {
@@ -184,13 +235,130 @@ async function openLabDeliverable(filePath: string, reveal: boolean): Promise<vo
   }
 }
 const canvasEl = document.getElementById('lab-canvas') as HTMLCanvasElement;
-const canvasWrapEl = canvasEl.parentElement as HTMLElement;
+const canvasWrapEl = document.getElementById('canvas-wrap') as HTMLElement;
+const zoomOutBtn = document.getElementById('zoom-out-btn') as HTMLButtonElement;
+const zoomResetBtn = document.getElementById('zoom-reset-btn') as HTMLButtonElement;
+const zoomInBtn = document.getElementById('zoom-in-btn') as HTMLButtonElement;
+
+function clampPan(): void {
+  if (canvasZoom <= 1.001) {
+    canvasPanX = 0;
+    canvasPanY = 0;
+    return;
+  }
+  const baseW = canvasEl.offsetWidth || 400;
+  const baseH = canvasEl.offsetHeight || 250;
+  const wrapW = canvasWrapEl.clientWidth || baseW;
+  const wrapH = canvasWrapEl.clientHeight || baseH;
+  const maxX = Math.max(40, (baseW * canvasZoom - wrapW) / 2 + 48);
+  const maxY = Math.max(40, (baseH * canvasZoom - wrapH) / 2 + 48);
+  canvasPanX = Math.max(-maxX, Math.min(maxX, canvasPanX));
+  canvasPanY = Math.max(-maxY, Math.min(maxY, canvasPanY));
+}
+
+function applyCanvasTransform(): void {
+  clampPan();
+  canvasEl.style.transform =
+    canvasZoom <= 1.001 && canvasPanX === 0 && canvasPanY === 0
+      ? ''
+      : `translate(${canvasPanX.toFixed(1)}px, ${canvasPanY.toFixed(1)}px) scale(${canvasZoom.toFixed(3)})`;
+  canvasWrapEl.classList.toggle('zoomed', canvasZoom > 1.01);
+  zoomResetBtn.textContent = `${Math.round(canvasZoom * 100)}%`;
+}
+
+function setCanvasZoom(nextZoom: number, focalClientX?: number, focalClientY?: number): void {
+  const clamped = Math.max(1, Math.min(3, nextZoom));
+  if (clamped <= 1.005) {
+    canvasZoom = 1;
+    canvasPanX = 0;
+    canvasPanY = 0;
+    applyCanvasTransform();
+    return;
+  }
+  if (focalClientX !== undefined && focalClientY !== undefined) {
+    const wRect = canvasWrapEl.getBoundingClientRect();
+    const dx = focalClientX - (wRect.left + wRect.width / 2);
+    const dy = focalClientY - (wRect.top + wRect.height / 2);
+    const ratio = clamped / canvasZoom;
+    canvasPanX = dx - (dx - canvasPanX) * ratio;
+    canvasPanY = dy - (dy - canvasPanY) * ratio;
+  }
+  canvasZoom = clamped;
+  applyCanvasTransform();
+}
+
+zoomInBtn.addEventListener('click', () => setCanvasZoom(canvasZoom + 0.35));
+zoomOutBtn.addEventListener('click', () => setCanvasZoom(canvasZoom - 0.35));
+zoomResetBtn.addEventListener('click', () => setCanvasZoom(1));
+
+canvasWrapEl.addEventListener(
+  'wheel',
+  (ev) => {
+    ev.preventDefault();
+    const factor = ev.deltaY < 0 ? 1.14 : 1 / 1.14;
+    setCanvasZoom(canvasZoom * factor, ev.clientX, ev.clientY);
+  },
+  { passive: false },
+);
+
+canvasWrapEl.addEventListener('pointerdown', (ev) => {
+  if (ev.button !== 0) return;
+  if ((ev.target as HTMLElement).closest('.zoom-hud')) return;
+  if (canvasZoom <= 1.01) return;
+  isPanningCanvas = true;
+  panDidDrag = false;
+  panStartX = ev.clientX;
+  panStartY = ev.clientY;
+  panOriginX = canvasPanX;
+  panOriginY = canvasPanY;
+  canvasWrapEl.classList.add('panning');
+  try {
+    canvasWrapEl.setPointerCapture(ev.pointerId);
+  } catch {
+    // ignore
+  }
+});
+
+canvasWrapEl.addEventListener('pointermove', (ev) => {
+  if (!isPanningCanvas) return;
+  const dx = ev.clientX - panStartX;
+  const dy = ev.clientY - panStartY;
+  if (Math.hypot(dx, dy) > 4) {
+    panDidDrag = true;
+  }
+  canvasPanX = panOriginX + dx;
+  canvasPanY = panOriginY + dy;
+  applyCanvasTransform();
+});
+
+const endCanvasPan = (ev: PointerEvent) => {
+  if (!isPanningCanvas) return;
+  isPanningCanvas = false;
+  canvasWrapEl.classList.remove('panning');
+  try {
+    canvasWrapEl.releasePointerCapture(ev.pointerId);
+  } catch {
+    // ignore
+  }
+};
+canvasWrapEl.addEventListener('pointerup', endCanvasPan);
+canvasWrapEl.addEventListener('pointercancel', endCanvasPan);
+
+canvasEl.addEventListener('dblclick', (ev) => {
+  if (canvasZoom > 1.01) {
+    setCanvasZoom(1);
+    showToast('Reset lab zoom (100%)');
+  } else {
+    setCanvasZoom(1.85, ev.clientX, ev.clientY);
+  }
+});
 
 function fitCanvasBox(): void {
   const rect = canvasWrapEl.getBoundingClientRect();
   const availW = Math.max(200, rect.width - 12);
   const availH = Math.max(140, rect.height - 12);
-  const ratio = VIRTUAL_W / VIRTUAL_H;
+  const vw = viewMode === 'flat' ? FLAT_W : VIRTUAL_W;
+  const ratio = vw / VIRTUAL_H;
   let w = availW;
   let h = w / ratio;
   if (h > availH) {
@@ -199,6 +367,7 @@ function fitCanvasBox(): void {
   }
   canvasEl.style.width = `${Math.floor(w)}px`;
   canvasEl.style.height = `${Math.floor(h)}px`;
+  applyCanvasTransform();
 }
 
 fitCanvasBox();
@@ -228,6 +397,114 @@ function formatTime(ts: number): string {
   return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 }
 
+function shortFirstName(agentId: string, fallback: string): string {
+  const map: Record<string, string> = {
+    pi: 'PI',
+    'peer-reviewer': 'Rev #2',
+    'academic-editor': 'Editor',
+    'lab-administrator': 'Admin',
+    'qualitative-researcher': 'Qual',
+    'scientific-figure-designer': 'Figures',
+    'ppie-officer': 'PPIE',
+    'public-health-reviewer': 'Pub Health',
+    economist: 'Econ',
+    'quantitative-statistician': 'Stats',
+    'mixed-methods-researcher': 'Mixed',
+    'comms-manager': 'Comms',
+    'web-newsletter-designer': 'Web/News',
+    'video-reels-producer': 'Reels',
+    'fact-language-checker': 'Fact Check',
+  };
+  return map[agentId] || fallback;
+}
+
+function getAgentInitials(agentId: string, name: string): string {
+  const map: Record<string, string> = {
+    pi: 'PI',
+    'peer-reviewer': 'R2',
+    'academic-editor': 'AE',
+    'lab-administrator': 'LA',
+    'qualitative-researcher': 'QR',
+    'scientific-figure-designer': 'SF',
+    'ppie-officer': 'PP',
+    'public-health-reviewer': 'PH',
+    economist: 'EC',
+    'quantitative-statistician': 'QS',
+    'mixed-methods-researcher': 'MM',
+    'comms-manager': 'CM',
+    'web-newsletter-designer': 'WN',
+    'video-reels-producer': 'VR',
+    'fact-language-checker': 'FL',
+  };
+  if (map[agentId]) return map[agentId];
+  return name
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((w) => w[0] || '')
+    .join('')
+    .toUpperCase();
+}
+
+function detectHumanTask(text: string): string {
+  const low = (text || '').toLowerCase();
+  if (low.includes('carousel')) return 'the carousel';
+  if (low.includes('brevo') || low.includes('newsletter')) return 'the Brevo newsletter';
+  if (low.includes('reel') || low.includes('hookscore') || low.includes('remotion')) return 'the Reel script';
+  if (low.includes('words matter') || low.includes('language_audit') || low.includes('fact & language')) return 'the Words Matter QA';
+  if (low.includes('evidence boundaries')) return 'the Evidence Card';
+  if (low.includes('ppie') || low.includes('pirit') || low.includes('safeguarding') || low.includes('framing')) return 'PPIE & framing';
+  if (low.includes('governance') || low.includes('brand_kit') || low.includes('gdpr')) return 'the governance check';
+  if (low.includes('did') || low.includes('difference-in-differences') || low.includes('green book')) return 'the DiD eval';
+  if (low.includes('prisma') || low.includes('systematic review') || low.includes('grade')) return 'the evidence review';
+  if (low.includes('commentary') || low.includes('manuscript') || low.includes('.docx')) return 'the Word draft';
+  if (low.includes('figure') || low.includes('plot') || low.includes('svg')) return 'the figures';
+  if (low.includes('triangulat') || low.includes('joint display')) return 'the joint display';
+  if (low.includes('review') || low.includes('audit') || low.includes('critique')) return 'the QA audit';
+  if (low.includes('library') || low.includes('citekey') || low.includes('mendeley')) return 'the references';
+  if (low.includes('plan')) return 'the plan';
+  return '';
+}
+
+function humanizeSenderBubble(msg: LabMessage, agentMap: Map<string, LabAgent>): string {
+  const toNick = msg.to === 'library' ? 'Library' : shortFirstName(msg.to, agentMap.get(msg.to)?.short || msg.to);
+  const task = detectHumanTask(msg.text || msg.full_text || '');
+  const low = (msg.text || '').toLowerCase();
+
+  if (msg.kind === 'library') {
+    return low.includes('filed') || low.includes('add')
+      ? 'Shelved verified refs!'
+      : 'Grabbing a citation!';
+  }
+  if (msg.kind === 'delegate') {
+    if (task) return `${toNick}, mind taking ${task}?`;
+    return `Hey ${toNick}, got a quick brief!`;
+  }
+  if (msg.kind === 'reply') {
+    if (low.includes('verdict: **revise**') || low.includes('revise')) return 'Done! Caught a few quick fixes';
+    if (low.includes('verdict: **pass**') || low.includes('pass:')) return 'All green! Passed QA';
+    if (low.includes('verdict: **block**')) return 'Hold on, flagged a blocker!';
+    if (task) return `Done with ${task}, ${toNick}!`;
+    return `All done, sent back to ${toNick}!`;
+  }
+  if (task) return `Hey ${toNick}, sending ${task}!`;
+  return `Quick note for ${toNick}!`;
+}
+
+function humanizeArrivalBubble(p: AnimatedPacket, receiver: LabAgent): string {
+  const task = detectHumanTask(p.label || '');
+  if (p.kind === 'reply') {
+    if (task) return `Lovely, checking ${task}!`;
+    return 'Got it, reviewing now!';
+  }
+  if (p.kind === 'library') {
+    return 'Got the verified citation!';
+  }
+  if (task) return `On it! Working on ${task}`;
+  return receiver.activity && receiver.activity !== 'At station'
+    ? `On it: ${receiver.activity}`
+    : 'Got it, starting now!';
+}
+
 function spawnMessageAnimation(msg: LabMessage, agentMap: Map<string, LabAgent>): void {
   const fromAgent = agentMap.get(msg.from);
   const color = msg.kind === 'library' ? '#14B8A6' : fromAgent?.accent || '#38BDF8';
@@ -247,23 +524,13 @@ function spawnMessageAnimation(msg: LabMessage, agentMap: Map<string, LabAgent>)
     });
   }
 
-  // Pop a short pixel speech bubble on sender (when sender is a station desk)
+  // Pop a warm, human speech bubble on sender
   if (msg.from !== 'library') {
-    const toLabel = msg.to === 'library' ? 'Lab Library' : msg.to_label || agentMap.get(msg.to)?.short || msg.to;
-    const shortBubble =
-      msg.kind === 'library'
-        ? `Filed in Library`
-        : msg.kind === 'delegate'
-          ? `Briefing ${toLabel}`
-          : msg.kind === 'reply'
-            ? `Sent report to PI`
-            : `Messaged ${toLabel}`;
-
     bubbles.push({
       agentId: msg.from,
-      text: shortBubble,
+      text: humanizeSenderBubble(msg, agentMap),
       color,
-      expiresAt: now + 2600,
+      expiresAt: now + 3200,
     });
   }
 }
@@ -277,6 +544,10 @@ const LEGACY_ID_MAP: Record<string, string> = {
 
 function mapAgentId(id: string, roleLabel?: string): string {
   const lbl = (roleLabel || '').toLowerCase();
+  if (lbl.includes('fact & language') || lbl.includes('fact-language') || lbl.includes('fact check')) return 'fact-language-checker';
+  if (lbl.includes('video & reels') || lbl.includes('video-reels') || lbl.includes('reel-machine')) return 'video-reels-producer';
+  if (lbl.includes('web & newsletter') || lbl.includes('web-newsletter') || lbl.includes('brevo')) return 'web-newsletter-designer';
+  if (lbl.includes('comms manager') || lbl.includes('comms-manager')) return 'comms-manager';
   if (lbl.includes('ppie') || lbl.includes('public involvement')) return 'ppie-officer';
   if (lbl.includes('mixed method')) return 'mixed-methods-researcher';
   if (lbl.includes('public health') || lbl.includes('systematic review')) return 'public-health-reviewer';
@@ -336,14 +607,19 @@ function normalizeSnapshot(raw: LabSnapshot): LabSnapshot {
   }
 
   const agentsList = Array.from(byId.values());
+  const f1Active = agentsList.filter((a) => a.id !== 'pi' && (a.floor || 1) === 1 && a.status === 'working').length;
+  const f2Active = agentsList.filter((a) => (a.floor || 1) === 2 && a.status === 'working').length;
   return {
     ...raw,
     agents: agentsList,
     messages: mappedMessages,
+    brands: raw.brands && raw.brands.length > 0 ? raw.brands : base.brands,
     stats: {
-      active_specialists: agentsList.filter((a) => a.id !== 'pi' && a.status === 'working').length,
+      active_specialists: f1Active + f2Active,
+      floor1_active: f1Active,
+      floor2_active: f2Active,
       completed_specialists: agentsList.filter((a) => a.id !== 'pi' && a.status === 'done').length,
-      total_specialists: 10,
+      total_specialists: 14,
       total_messages: mappedMessages.length,
     },
   };
@@ -387,6 +663,18 @@ function renderChrome(): void {
     snapshot.active_focus ||
     `${snapshot.stats.active_specialists} working · ${snapshot.stats.completed_specialists} completed · click any desk to inspect`;
 
+  // Floor & view-mode switcher active states & live counters
+  const f1Active = snapshot.stats.floor1_active ?? 0;
+  const f2Active = snapshot.stats.floor2_active ?? 0;
+  floor1Btn.classList.toggle('active', viewMode === 'floors' && activeFloor === 1);
+  floor2Btn.classList.toggle('active', viewMode === 'floors' && activeFloor === 2);
+  viewModeBtn.classList.toggle('active', viewMode === 'flat');
+  viewModeLabelEl.textContent = viewMode === 'flat' ? 'Flat ✓' : 'Flat';
+  floor1Btn.classList.toggle('has-activity', f1Active > 0);
+  floor2Btn.classList.toggle('has-activity', f2Active > 0);
+  floor1BadgeEl.textContent = String(f1Active);
+  floor2BadgeEl.textContent = String(f2Active);
+
   // Status pill
   statusPillEl.classList.remove('live', 'demo', 'replay');
   if (replayRunning) {
@@ -394,10 +682,10 @@ function renderChrome(): void {
     statusTextEl.textContent = replayStepText || 'REPLAY';
   } else if (demo.isRunning()) {
     statusPillEl.classList.add('demo');
-    statusTextEl.textContent = `DEMO · ${snapshot.stats.active_specialists}/10`;
+    statusTextEl.textContent = `DEMO · ${snapshot.stats.active_specialists}/14`;
   } else if (snapshot.stats.active_specialists > 0) {
     statusPillEl.classList.add('live');
-    statusTextEl.textContent = `LIVE · ${snapshot.stats.active_specialists}/10`;
+    statusTextEl.textContent = `LIVE · ${snapshot.stats.active_specialists}/14`;
   } else if (snapshot.stats.total_messages > 0) {
     statusPillEl.classList.add('live');
     statusTextEl.textContent = 'SYNCED';
@@ -434,14 +722,20 @@ function renderChrome(): void {
     }
   }
 
-  // Roster chips (only re-render when status/selection/tier actually changed so horizontal scroll stays put)
-  const rosterKey = snapshot.agents
-    .map((a) => `${a.id}:${a.status}:${a.model_tier || ''}:${selectedAgentId === a.id ? 1 : 0}`)
-    .join('|');
+  // Roster chips (show active floor's desks, or all 15 in Flat mode)
+  const visibleRoster =
+    viewMode === 'flat'
+      ? snapshot.agents
+      : snapshot.agents.filter((a) => (a.floor || 1) === activeFloor);
+  const rosterKey =
+    `${viewMode}:f${activeFloor}:` +
+    visibleRoster
+      .map((a) => `${a.id}:${a.status}:${a.model_tier || ''}:${selectedAgentId === a.id ? 1 : 0}`)
+      .join('|');
   if (rosterKey !== lastRosterKey) {
     lastRosterKey = rosterKey;
     const prevRosterScroll = rosterStripEl.scrollLeft;
-    rosterStripEl.innerHTML = snapshot.agents
+    rosterStripEl.innerHTML = visibleRoster
       .map((a) => {
         const dotColor =
           a.status === 'working'
@@ -474,6 +768,17 @@ function renderChrome(): void {
 
   const files = snapshot.files || [];
   const libTotal = snapshot.library?.total || 0;
+  if (snapshot.messages.length < lastSeenCommsCount) {
+    lastSeenCommsCount = snapshot.messages.length;
+  }
+  if (activeTab === 'comms') {
+    lastSeenCommsCount = snapshot.messages.length;
+  }
+  const unreadComms = activeTab === 'comms' ? 0 : Math.max(0, snapshot.messages.length - lastSeenCommsCount);
+  tabCommsBtn.innerHTML =
+    unreadComms > 0
+      ? `Comms <span class="tab-unread-badge" title="${unreadComms} unread lab message(s)">${unreadComms}</span>`
+      : 'Comms';
   tabFilesBtn.textContent = files.length > 0 ? `Files (${files.length})` : 'Files';
   tabLibraryBtn.textContent = libTotal > 0 ? `Library (${libTotal})` : 'Library';
   tabMetaEl.textContent =
@@ -491,13 +796,19 @@ function renderChrome(): void {
   let panelKey = '';
   if (activeTab === 'comms') {
     const lastMsg = snapshot.messages[snapshot.messages.length - 1];
-    panelKey = `comms:${snapshot.messages.length}:${lastMsg?.id || ''}:${lastMsg?.ts || 0}`;
+    const expSig = Array.from(expandedCommIds).sort().join(',');
+    const workingSig = snapshot.agents
+      .filter((a) => a.id !== 'pi' && a.status === 'working')
+      .map((a) => `${a.id}:${a.activity || ''}`)
+      .join('|');
+    panelKey = `comms:${commsFloorFilter}:${expSig}:${workingSig}:${snapshot.messages.length}:${lastMsg?.id || ''}:${lastMsg?.ts || 0}`;
   } else if (activeTab === 'files') {
-    panelKey = `files:${selectedProjectFilter}:${files.map((f) => `${f.path}@${f.mtime}`).join('|')}`;
+    panelKey = `files:${filesDeptFilter}:${selectedProjectFilter}:${files.map((f) => `${f.path}@${f.mtime}`).join('|')}`;
   } else if (activeTab === 'library') {
     const entries = snapshot.library?.entries || [];
+    const brandsSig = (snapshot.brands || []).map((b) => `${b.slug}:${b.primary}`).join(',');
     const headSig = entries.slice(0, 3).map((e) => `${e.citekey}:${e.verified ? 1 : 0}`).join(',');
-    panelKey = `library:${libTotal}:${snapshot.library?.verified || 0}:${headSig}:${librarySearchQuery}:${libraryTagFilter}:${libraryVerifiedOnly ? 1 : 0}:${libraryVisibleLimit}`;
+    panelKey = `library:${libraryViewMode}:${brandsSig}:${libTotal}:${snapshot.library?.verified || 0}:${headSig}:${librarySearchQuery}:${libraryTagFilter}:${libraryVerifiedOnly ? 1 : 0}:${libraryVisibleLimit}`;
   } else {
     const ag = agentMap.get(selectedAgentId) || snapshot.agents[0];
     const afCount = files.filter((f) => f.agent_id === ag?.id).length;
@@ -509,6 +820,9 @@ function renderChrome(): void {
   }
   const sameTab = lastPanelTab === activeTab;
   const prevScrollTop = sameTab ? panelScrollEl.scrollTop : 0;
+  const wasNearBottom =
+    !sameTab ||
+    panelScrollEl.scrollHeight - panelScrollEl.scrollTop - panelScrollEl.clientHeight < 64;
   lastPanelKey = panelKey;
   lastPanelTab = activeTab;
 
@@ -522,7 +836,9 @@ function renderChrome(): void {
     renderInspector(agentMap);
   }
 
-  if (sameTab) {
+  if (activeTab === 'comms') {
+    panelScrollEl.scrollTop = wasNearBottom ? panelScrollEl.scrollHeight : prevScrollTop;
+  } else if (sameTab) {
     panelScrollEl.scrollTop = prevScrollTop;
   } else {
     panelScrollEl.scrollTop = 0;
@@ -552,8 +868,15 @@ function renderFileCard(f: LabFile): string {
       ? 'WORD'
       : f.ext === '.pdf'
         ? 'PDF'
-        : f.kind.toUpperCase();
-  const openLabel = f.ext === '.docx' ? 'Open in Word' : 'Open';
+        : f.ext === '.html'
+          ? 'HTML'
+          : f.kind.toUpperCase();
+  const openLabel =
+    f.ext === '.docx'
+      ? 'Open in Word'
+      : f.ext === '.html'
+        ? 'Preview in Browser'
+        : 'Open';
   const proj = getFileProject(f);
   const locLabel = f.subfolder ? `${proj} / ${f.subfolder}` : proj;
   const isFresh = Boolean(f.mtime && snapshot.server_time && snapshot.server_time - f.mtime < 600);
@@ -577,20 +900,46 @@ function renderFileCard(f: LabFile): string {
   </div>`;
 }
 
+function getFileDepartment(f: LabFile): 'research' | 'comms' {
+  if (f.department === 'comms' || f.department === 'research') return f.department;
+  const sub = (f.subfolder || '').toLowerCase();
+  if (['01_briefs', '02_drafts', '03_review', '04_approved_renders'].includes(sub)) return 'comms';
+  if (['comms-manager', 'web-newsletter-designer', 'video-reels-producer', 'fact-language-checker'].includes(f.agent_id)) {
+    return 'comms';
+  }
+  return 'research';
+}
+
 function renderFilesList(files: LabFile[]): void {
   if (files.length === 0) {
     panelScrollEl.innerHTML = `
       <div class="empty-state">
         <p>No reports or deliverables recorded yet for this session.</p>
-        <p>When your lab generates Word reports (<code>.docx</code>), drafts, figures, or scripts, they will appear here with one-click Open and Finder buttons.</p>
+        <p>When your lab generates Word reports (<code>.docx</code>), carousel PNGs, Brevo HTML previews, drafts, or figures, they will appear here with one-click Open and Finder buttons.</p>
       </div>
     `;
     return;
   }
 
+  const researchCount = files.filter((f) => getFileDepartment(f) === 'research').length;
+  const commsCount = files.filter((f) => getFileDepartment(f) === 'comms').length;
+
+  const deptBar = `
+    <div class="project-filter-bar" role="tablist" aria-label="Filter files by department" style="margin-bottom:4px">
+      <button class="project-pill ${filesDeptFilter === 'all' ? 'active' : ''}" type="button" data-files-dept="all">All (${files.length})</button>
+      <button class="project-pill ${filesDeptFilter === 'research' ? 'active' : ''}" type="button" data-files-dept="research">Research (${researchCount})</button>
+      <button class="project-pill ${filesDeptFilter === 'comms' ? 'active' : ''}" type="button" data-files-dept="comms">Comms Studio (${commsCount})</button>
+    </div>
+  `;
+
+  const deptFiles =
+    filesDeptFilter === 'all'
+      ? files
+      : files.filter((f) => getFileDepartment(f) === filesDeptFilter);
+
   // Group projects sorted by most recently updated file (pushing generic scratch bucket last)
   const projMeta = new Map<string, { count: number; latest: number }>();
-  for (const f of files) {
+  for (const f of deptFiles) {
     const p = getFileProject(f);
     const cur = projMeta.get(p) || { count: 0, latest: 0 };
     cur.count += 1;
@@ -609,14 +958,14 @@ function renderFilesList(files: LabFile[]): void {
 
   const visibleFiles =
     selectedProjectFilter === 'all'
-      ? files
-      : files.filter((f) => getFileProject(f) === selectedProjectFilter);
+      ? deptFiles
+      : deptFiles.filter((f) => getFileProject(f) === selectedProjectFilter);
 
   const filterBar =
     projects.length > 1
       ? `<div class="project-filter-bar" role="tablist" aria-label="Filter files by project">
           <button class="project-pill ${selectedProjectFilter === 'all' ? 'active' : ''}" type="button" data-project-filter="all">
-            All (${files.length})
+            All projects (${deptFiles.length})
           </button>
           ${projects
             .map(
@@ -630,11 +979,16 @@ function renderFilesList(files: LabFile[]): void {
       : '';
 
   tabMetaEl.textContent =
-    selectedProjectFilter === 'all'
+    visibleFiles.length === files.length
       ? `${files.length} files`
       : `${visibleFiles.length}/${files.length} files`;
 
-  panelScrollEl.innerHTML = `${filterBar}${visibleFiles.map((f) => renderFileCard(f)).join('')}`;
+  const body =
+    visibleFiles.length > 0
+      ? visibleFiles.map((f) => renderFileCard(f)).join('')
+      : `<div class="empty-state"><p>No deliverables in this department yet.</p></div>`;
+
+  panelScrollEl.innerHTML = `${deptBar}${filterBar}${body}`;
 }
 
 async function copyCitationText(text: string, label: string): Promise<void> {
@@ -737,10 +1091,61 @@ function renderLibraryCard(e: LibraryEntry): string {
   </div>`;
 }
 
+function renderBrandsSubView(brands: BrandKitSummary[]): string {
+  if (brands.length === 0) {
+    return `<div class="empty-state">
+      <p><strong>No local Brand Kits found yet.</strong></p>
+      <p>Save private Brand Kit JSON files in <code>~/.gemini/brummie-lab-comms/brands/</code> (outside GitHub) so Floor 2 Comms Studio loads your colours, Brevo compliance footers, and strictness rules automatically.</p>
+    </div>`;
+  }
+  return brands
+    .map((b) => {
+      const strictBadge =
+        b.strictness === 'strict-academic'
+          ? '<span class="lib-badge verified">STRICT ACADEMIC</span>'
+          : '<span class="lib-badge unverified">BRAND ACCURATE</span>';
+      const rpHtml =
+        b.rulepacks && b.rulepacks.length > 0
+          ? `<div class="lib-tags">${b.rulepacks.map((r) => `<span class="lib-tag">${escapeHtml(r)}</span>`).join('')}</div>`
+          : '';
+      return `<div class="brand-card" style="--brand-primary:${escapeHtml(b.primary)}">
+        <div class="brand-top">
+          <div class="brand-title">${escapeHtml(b.display_name)} <span class="lib-citekey">${escapeHtml(b.handle)}</span></div>
+          ${strictBadge}
+        </div>
+        <div class="brand-swatches">
+          <span class="brand-swatch"><span class="brand-swatch-dot" style="background:${escapeHtml(b.primary)}"></span>${escapeHtml(b.primary)}</span>
+          <span class="brand-swatch"><span class="brand-swatch-dot" style="background:${escapeHtml(b.secondary)}"></span>${escapeHtml(b.secondary)}</span>
+          <span class="brand-swatch"><span class="brand-swatch-dot" style="background:${escapeHtml(b.accent)}"></span>${escapeHtml(b.accent)}</span>
+        </div>
+        <div class="lib-meta">
+          <span>Email: ${escapeHtml(b.platform.toUpperCase())}</span>
+          <span>· Remotion: ${b.remotion_licensed ? 'Licensed' : 'FFmpeg fallback'}</span>
+          <span>· ${b.source === 'local' ? 'Private local kit' : 'Template'}</span>
+        </div>
+        ${rpHtml}
+      </div>`;
+    })
+    .join('');
+}
+
 function renderLibraryPanel(lib?: LabLibrarySnapshot): void {
   const entries = lib?.entries || [];
+  const brands = snapshot.brands || [];
+  const modeBar = `
+    <div class="project-filter-bar" style="margin-bottom:4px">
+      <button class="project-pill ${libraryViewMode === 'refs' ? 'active' : ''}" type="button" data-lib-mode="refs">References (${entries.length})</button>
+      <button class="project-pill ${libraryViewMode === 'brands' ? 'active' : ''}" type="button" data-lib-mode="brands">Brand Kits (${brands.length})</button>
+    </div>
+  `;
+  if (libraryViewMode === 'brands') {
+    panelScrollEl.innerHTML = `${modeBar}${renderBrandsSubView(brands)}`;
+    tabMetaEl.textContent = `${brands.length} brand kits`;
+    return;
+  }
   if (entries.length === 0) {
     panelScrollEl.innerHTML = `
+      ${modeBar}
       <div class="empty-state">
         <p><strong>Your shared Lab Reference Library is ready.</strong></p>
         <p>Export your Mendeley library as <code>.ris</code> or <code>.bib</code> and ask the <strong>Lab Administrator</strong> to import, tag, and verify it into <code>~/.gemini/brummie-lab-library/</code>.</p>
@@ -750,7 +1155,7 @@ function renderLibraryPanel(lib?: LabLibrarySnapshot): void {
     return;
   }
 
-  const allFacets = Array.from(new Set([...(lib?.projects || []), ...(lib?.tags || [])])).slice(0, 12);
+  const allFacets = Array.from(new Set([...(lib?.projects || []), ...(lib?.tags || [])])).slice(0, 14);
   if (libraryTagFilter !== 'all' && !allFacets.includes(libraryTagFilter)) {
     libraryTagFilter = 'all';
   }
@@ -774,6 +1179,7 @@ function renderLibraryPanel(lib?: LabLibrarySnapshot): void {
 
   const facetBar = `
     <div class="lib-controls">
+      ${modeBar}
       <input class="lib-search-input" id="lib-search-input" type="search" placeholder="Search title, author, tag, @citekey…" value="${escapeHtml(librarySearchQuery)}" />
       <div class="project-filter-bar">
         <button class="project-pill ${libraryTagFilter === 'all' && !libraryVerifiedOnly ? 'active' : ''}" type="button" data-lib-tag="all">All (${entries.length})</button>
@@ -842,56 +1248,207 @@ function formatRouteName(
   return full;
 }
 
+function renderTypingIndicator(): string {
+  const working = snapshot.agents.filter((a) => {
+    if (a.id === 'pi' || a.status !== 'working') return false;
+    if (commsFloorFilter === 'all') return true;
+    const targetFloor = commsFloorFilter === '2' ? 2 : 1;
+    return (a.floor || 1) === targetFloor;
+  });
+  if (working.length === 0) return '';
+
+  const dots = '<span class="wa-typing-dots" aria-hidden="true"><span></span><span></span><span></span></span>';
+  if (working.length === 1) {
+    const ag = working[0];
+    const initials = getAgentInitials(ag.id, ag.name);
+    const act = ag.activity && ag.activity !== 'At station' && ag.activity !== 'At studio desk' ? ag.activity : '';
+    return `<div class="wa-typing-row">
+      <button class="wa-avatar wa-typing-avatar" type="button" data-inspect-agent="${escapeHtml(ag.id)}" style="background:${ag.accent}" title="Inspect ${escapeHtml(ag.name)}">${escapeHtml(initials)}</button>
+      <div class="wa-typing-bubble" style="--wa-accent:${ag.accent}">
+        <span class="wa-typing-label"><strong style="color:${ag.accent}">${escapeHtml(ag.short)}</strong> is typing${act ? ` <span class="wa-typing-act">· ${escapeHtml(act)}</span>` : ''}</span>
+        ${dots}
+      </div>
+    </div>`;
+  }
+
+  const names = working.slice(0, 2).map((a) => shortFirstName(a.id, a.short));
+  const summary =
+    working.length === 2
+      ? `${names[0]} & ${names[1]} are typing`
+      : `${names[0]}, ${names[1]} & ${working.length - 2} more are typing`;
+  const stackDots = working
+    .slice(0, 3)
+    .map((a) => `<span class="wa-typing-mini-dot" style="background:${a.accent}" title="${escapeHtml(a.name)}"></span>`)
+    .join('');
+
+  return `<div class="wa-typing-row">
+    <div class="wa-typing-bubble multi">
+      <span class="wa-typing-stack">${stackDots}</span>
+      <span class="wa-typing-label">${escapeHtml(summary)}</span>
+      ${dots}
+    </div>
+  </div>`;
+}
+
+function findReplyQuoteParent(
+  ordered: LabMessage[],
+  idx: number,
+  m: LabMessage,
+): LabMessage | null {
+  if (m.kind === 'library' || m.from === 'library' || m.to === 'library') return null;
+  if (m.kind === 'delegate' && m.from === 'pi') return null;
+
+  // Priority 1: most recent direct message from m.to -> m.from (classic reply)
+  for (let j = idx - 1; j >= 0; j--) {
+    const cand = ordered[j];
+    if (cand.kind === 'library') continue;
+    if (cand.from === m.to && cand.to === m.from) {
+      return cand;
+    }
+  }
+  // Priority 2: peer handoff continuing a brief sent to m.from
+  if (m.from !== 'pi' && m.to !== 'pi') {
+    for (let j = idx - 1; j >= 0; j--) {
+      const cand = ordered[j];
+      if (cand.kind === 'library') continue;
+      if (cand.to === m.from && cand.from !== m.from) {
+        return cand;
+      }
+    }
+  }
+  return null;
+}
+
 function renderCommsFeed(agentMap: Map<string, LabAgent>): void {
-  if (snapshot.messages.length === 0) {
+  const filterBar = `
+    <div class="wa-sticky-bar">
+      <div class="project-filter-bar" style="margin-bottom:0">
+        <button class="project-pill ${commsFloorFilter === 'all' ? 'active' : ''}" type="button" data-comms-floor="all">All (${snapshot.messages.length})</button>
+        <button class="project-pill ${commsFloorFilter === '1' ? 'active' : ''}" type="button" data-comms-floor="1">Floor 1 · Lab</button>
+        <button class="project-pill ${commsFloorFilter === '2' ? 'active' : ''}" type="button" data-comms-floor="2">Floor 2 · Studio</button>
+      </div>
+    </div>
+  `;
+  const typingHtml = renderTypingIndicator();
+
+  if (snapshot.messages.length === 0 && !typingHtml) {
     panelScrollEl.innerHTML = `
+      ${filterBar}
       <div class="empty-state">
-        <p>No subagent communications recorded yet for this session.</p>
-        <p>Ask the PI to delegate to your specialists (e.g. Economist, Statistician, Peer Reviewer) or click <strong>Demo</strong> above to watch the lab in action.</p>
+        <p>No lab chat messages yet for this session.</p>
+        <p>Ask the PI to brief your team (Floor 1 Research Lab or Floor 2 Comms Studio) or click <strong>Demo</strong> above to watch them chat.</p>
       </div>
     `;
     return;
   }
 
-  const ordered = [...snapshot.messages].reverse();
-  panelScrollEl.innerHTML = ordered
-    .map((m) => {
+  // Chronological WhatsApp flow (oldest -> newest at bottom)
+  const ordered = snapshot.messages.filter((m) => {
+    if (commsFloorFilter === 'all') return true;
+    const targetFloor = commsFloorFilter === '2' ? 2 : 1;
+    const fFrom = agentMap.get(m.from)?.floor || 1;
+    const fTo = agentMap.get(m.to)?.floor || 1;
+    return fFrom === targetFloor || fTo === targetFloor;
+  });
+
+  if (ordered.length === 0 && !typingHtml) {
+    panelScrollEl.innerHTML = `${filterBar}<div class="empty-state"><p>No chat messages on this floor yet.</p></div>`;
+    return;
+  }
+
+  const chatRows = ordered
+    .map((m, idx) => {
+      if (m.kind === 'library' || m.from === 'library' || m.to === 'library') {
+        const actorId = m.from === 'library' ? m.to : m.from;
+        const actor = agentMap.get(actorId);
+        const actorName = actor?.short || actorId;
+        return `<div class="wa-system-row">
+          <button class="wa-system-pill" type="button" data-open-library="1" title="Open Lab Library">
+            <span>📚 ${escapeHtml(actorName)}: ${escapeHtml(m.text || 'Updated Lab Library')}</span>
+            <span class="wa-sys-time">${formatTime(m.ts).slice(0, 5)}</span>
+          </button>
+        </div>`;
+      }
+
+      const isOutgoing = m.from === 'pi';
       const src = agentMap.get(m.from);
       const accent = src?.accent || '#38BDF8';
       const fromName = formatRouteName(agentMap, m.from, m.from_label);
-      const toName = formatRouteName(agentMap, m.to, m.to_label);
-      const kindLabel =
-        m.kind === 'library'
-          ? 'Library'
-          : m.kind === 'delegate'
-            ? 'Brief'
-            : m.kind === 'reply'
-              ? 'Report'
-              : 'Msg';
+      const toShort = shortFirstName(m.to, agentMap.get(m.to)?.short || m.to);
+      const initials = getAgentInitials(m.from, src?.name || m.from);
       const tierHtml = renderModelBadge(m.model_tier);
-      const fromHtml =
-        m.from === 'library'
-          ? `<button class="inline-agent-btn" type="button" data-open-library="1" style="color:#14B8A6">Lab Library</button>`
-          : `<button class="inline-agent-btn" type="button" data-inspect-agent="${escapeHtml(m.from)}" style="color:${accent}">${escapeHtml(fromName)}</button>`;
-      const toHtml =
-        m.to === 'library'
-          ? `<button class="inline-agent-btn" type="button" data-open-library="1" style="color:#14B8A6">Lab Library</button>`
-          : `<button class="inline-agent-btn" type="button" data-inspect-agent="${escapeHtml(m.to)}">${escapeHtml(toName)}</button>`;
-      return `<div class="comm-card" style="--comm-accent:${m.kind === 'library' ? '#14B8A6' : accent}">
-        <div class="comm-head">
-          <span class="comm-route">
-            ${fromHtml}
-            <span>→</span>
-            ${toHtml}
-            <span class="comm-tag">${kindLabel}</span>
+      const isExpanded = expandedCommIds.has(m.id);
+      const fullBody = (m.full_text || m.text || '(no text)').trim();
+      const previewBody = (m.text || fullBody).trim();
+      const hasMore = fullBody.length > previewBody.length + 4 || fullBody.length > 110;
+      const shortTime = formatTime(m.ts).slice(0, 5);
+
+      const parentMsg = findReplyQuoteParent(ordered, idx, m);
+      let quoteHtml = '';
+      if (parentMsg) {
+        const pSrc = agentMap.get(parentMsg.from);
+        const pAccent = pSrc?.accent || '#38BDF8';
+        const pSender =
+          parentMsg.from === 'pi'
+            ? 'Principal Investigator'
+            : pSrc?.short || shortFirstName(parentMsg.from, parentMsg.from);
+        const rawSnippet = (parentMsg.text || parentMsg.full_text || '').replace(/\s+/g, ' ').trim();
+        const snippet = rawSnippet.length > 88 ? `${rawSnippet.slice(0, 85)}…` : rawSnippet;
+        if (snippet) {
+          quoteHtml = `<div class="wa-quote" style="--wa-quote-accent:${pAccent}">
+            <div class="wa-quote-sender" style="color:${pAccent}">${escapeHtml(pSender)}</div>
+            <div class="wa-quote-snippet">${escapeHtml(snippet)}</div>
+          </div>`;
+        }
+      }
+
+      const senderHeader = isOutgoing
+        ? `<div class="wa-sender-line">
+            <span class="wa-mention">To @${escapeHtml(toShort)}</span>
             ${tierHtml}
-          </span>
-          <span class="comm-time">${formatTime(m.ts)}</span>
+          </div>`
+        : `<div class="wa-sender-line">
+            <button class="inline-agent-btn wa-sender-name" type="button" data-inspect-agent="${escapeHtml(m.from)}" style="color:${accent}">${escapeHtml(fromName)}</button>
+            <span class="wa-mention">▸ @${escapeHtml(toShort)}</span>
+            ${tierHtml}
+          </div>`;
+
+      const bodyHtml = isExpanded
+        ? `<div class="wa-text full">${escapeHtml(fullBody)}</div>
+           <div class="comm-expand-bar">
+             <span class="comm-expand-hint">Collapse ▴</span>
+             <button class="btn-sm" type="button" data-copy-comm="${escapeHtml(m.id)}">Copy</button>
+           </div>`
+        : `<div class="wa-text">${escapeHtml(previewBody)}</div>
+           ${hasMore ? `<div class="comm-expand-hint" style="margin-top:3px">Read full message ▾</div>` : ''}`;
+
+      const avatarHtml = isOutgoing
+        ? ''
+        : `<button class="wa-avatar" type="button" data-inspect-agent="${escapeHtml(m.from)}" style="background:${accent}" title="Inspect ${escapeHtml(src?.name || m.from)}">${escapeHtml(initials)}</button>`;
+
+      return `<div class="wa-row ${isOutgoing ? 'outgoing' : 'incoming'}">
+        ${avatarHtml}
+        <div class="wa-bubble ${isOutgoing ? 'outgoing' : 'incoming'} ${isExpanded ? 'expanded' : ''}" data-toggle-comm="${escapeHtml(m.id)}" style="--wa-accent:${accent}">
+          ${senderHeader}
+          ${quoteHtml}
+          ${bodyHtml}
+          <div class="wa-meta">
+            <span>${shortTime}</span>
+            <span class="wa-ticks" title="Delivered & read">✓✓</span>
+          </div>
         </div>
-        <div class="comm-body">${escapeHtml(m.text || '(no text)')}</div>
       </div>`;
     })
     .join('');
+
+  panelScrollEl.innerHTML = `
+    ${filterBar}
+    <div class="wa-thread">
+      <div class="wa-date-pill">Lab Group Chat · Click any bubble to expand</div>
+      ${chatRows}
+      ${typingHtml}
+    </div>
+  `;
 }
 
 function renderInspector(agentMap: Map<string, LabAgent>): void {
@@ -932,7 +1489,17 @@ function renderInspector(agentMap: Map<string, LabAgent>): void {
           const fromName = agentMap.get(m.from)?.short || m.from;
           const toName = agentMap.get(m.to)?.short || m.to;
           const tierHtml = renderModelBadge(m.model_tier);
-          return `<div class="comm-card" style="--comm-accent:${ag.accent}">
+          const isExpanded = expandedCommIds.has(m.id);
+          const fullBody = (m.full_text || m.text || '(no text)').trim();
+          const bodyHtml = isExpanded
+            ? `<div class="comm-body full">${escapeHtml(fullBody)}</div>
+               <div class="comm-expand-bar">
+                 <span class="comm-expand-hint">Click card to collapse</span>
+                 <button class="btn-sm" type="button" data-copy-comm="${escapeHtml(m.id)}">Copy Full</button>
+               </div>`
+            : `<div class="comm-body">${escapeHtml(m.text)}</div>
+               <div class="comm-expand-bar"><span class="comm-expand-hint">Click to inspect ▾</span></div>`;
+          return `<div class="comm-card expandable ${isExpanded ? 'expanded' : ''}" data-toggle-comm="${escapeHtml(m.id)}" style="--comm-accent:${ag.accent}">
             <div class="comm-head">
               <span class="comm-route">
                 <button class="inline-agent-btn" type="button" data-inspect-agent="${escapeHtml(m.from)}">${escapeHtml(fromName)}</button>
@@ -942,7 +1509,7 @@ function renderInspector(agentMap: Map<string, LabAgent>): void {
               </span>
               <span class="comm-time">${formatTime(m.ts)}</span>
             </div>
-            <div class="comm-body">${escapeHtml(m.text)}</div>
+            ${bodyHtml}
           </div>`;
         })
         .join('')
@@ -994,33 +1561,127 @@ function renderInspector(agentMap: Map<string, LabAgent>): void {
   `;
 }
 
+// Floor & View-Mode Switcher interactions
+function setViewMode(next: LabViewMode): void {
+  viewMode = next;
+  try {
+    window.localStorage.setItem('brummieLabViewMode', next);
+  } catch {
+    // ignore
+  }
+  hoveredAgentId = null;
+  libraryHovered = false;
+  stairsHovered = false;
+  wallSwitchHovered = false;
+  brandWallHovered = false;
+  styleShelfHovered = false;
+  lastRosterKey = '';
+  setCanvasZoom(1);
+  fitCanvasBox();
+  renderChrome();
+}
+
+function switchFloor(floor: 1 | 2): void {
+  if (viewMode === 'flat') {
+    activeFloor = floor;
+    setViewMode('floors');
+    return;
+  }
+  if (activeFloor === floor) return;
+  activeFloor = floor;
+  hoveredAgentId = null;
+  libraryHovered = false;
+  stairsHovered = false;
+  wallSwitchHovered = false;
+  brandWallHovered = false;
+  styleShelfHovered = false;
+  lastRosterKey = '';
+  renderChrome();
+}
+
+floor1Btn.addEventListener('click', () => switchFloor(1));
+floor2Btn.addEventListener('click', () => switchFloor(2));
+viewModeBtn.addEventListener('click', () => {
+  const next: LabViewMode = viewMode === 'flat' ? 'floors' : 'flat';
+  setViewMode(next);
+  showToast(next === 'flat' ? 'View: Flat panoramic floor' : 'View: 2-Floor building');
+});
+
 // Canvas interactions
 canvasEl.addEventListener('mousemove', (ev) => {
-  const overCat = renderer.isCatAtClientPoint(ev.clientX, ev.clientY);
-  const overLib = !overCat && renderer.isLibraryAtClientPoint(ev.clientX, ev.clientY);
-  const hit = overCat || overLib ? null : renderer.getAgentAtClientPoint(ev.clientX, ev.clientY);
+  const overCat = renderer.isCatAtClientPoint(ev.clientX, ev.clientY, viewMode);
+  const overSwitch = !overCat && renderer.isWallSwitchAtClientPoint(ev.clientX, ev.clientY, activeFloor, viewMode);
+  const overStairs = !overCat && !overSwitch && renderer.isStairsAtClientPoint(ev.clientX, ev.clientY, activeFloor, viewMode);
+  const overLib = !overCat && !overSwitch && !overStairs && renderer.isLibraryAtClientPoint(ev.clientX, ev.clientY, activeFloor, viewMode);
+  const overBrandWall = !overCat && !overSwitch && !overStairs && !overLib && renderer.isBrandWallAtClientPoint(ev.clientX, ev.clientY, activeFloor, viewMode);
+  const overStyleShelf = !overCat && !overSwitch && !overStairs && !overLib && !overBrandWall && renderer.isStyleShelfAtClientPoint(ev.clientX, ev.clientY, activeFloor, viewMode);
+  const hit =
+    overCat || overSwitch || overStairs || overLib || overBrandWall || overStyleShelf
+      ? null
+      : renderer.getAgentAtClientPoint(ev.clientX, ev.clientY, activeFloor, viewMode);
+  wallSwitchHovered = overSwitch;
+  stairsHovered = overStairs;
   libraryHovered = overLib;
+  brandWallHovered = overBrandWall;
+  styleShelfHovered = overStyleShelf;
   hoveredAgentId = hit;
-  canvasEl.style.cursor = overCat || overLib || hit ? 'pointer' : 'default';
+  canvasEl.style.cursor =
+    overCat || overSwitch || overStairs || overLib || overBrandWall || overStyleShelf || hit ? 'pointer' : 'default';
 });
 
 canvasEl.addEventListener('mouseleave', () => {
   hoveredAgentId = null;
   libraryHovered = false;
+  stairsHovered = false;
+  wallSwitchHovered = false;
+  brandWallHovered = false;
+  styleShelfHovered = false;
 });
 
 canvasEl.addEventListener('click', (ev) => {
-  if (renderer.isCatAtClientPoint(ev.clientX, ev.clientY)) {
+  if (panDidDrag) {
+    panDidDrag = false;
+    return;
+  }
+  if (renderer.isCatAtClientPoint(ev.clientX, ev.clientY, viewMode)) {
     const purr = renderer.petCat(performance.now());
     showToast(`Lab cat: ${purr}`);
     return;
   }
-  if (renderer.isLibraryAtClientPoint(ev.clientX, ev.clientY)) {
+  if (renderer.isWallSwitchAtClientPoint(ev.clientX, ev.clientY, activeFloor, viewMode)) {
+    const next: LabViewMode = viewMode === 'flat' ? 'floors' : 'flat';
+    setViewMode(next);
+    showToast(next === 'flat' ? 'Wall switch: Flat panoramic view' : 'Wall switch: 2-Floor view');
+    return;
+  }
+  if (renderer.isStairsAtClientPoint(ev.clientX, ev.clientY, activeFloor, viewMode)) {
+    switchFloor(activeFloor === 1 ? 2 : 1);
+    showToast(activeFloor === 2 ? 'Upstairs: Floor 2 Comms Studio' : 'Downstairs: Floor 1 Research Lab');
+    return;
+  }
+  if (renderer.isLibraryAtClientPoint(ev.clientX, ev.clientY, activeFloor, viewMode)) {
     activeTab = 'library';
+    libraryViewMode = 'refs';
+    lastPanelKey = '';
     renderChrome();
     return;
   }
-  const hit = renderer.getAgentAtClientPoint(ev.clientX, ev.clientY);
+  if (renderer.isBrandWallAtClientPoint(ev.clientX, ev.clientY, activeFloor, viewMode)) {
+    activeTab = 'library';
+    libraryViewMode = 'brands';
+    lastPanelKey = '';
+    renderChrome();
+    return;
+  }
+  if (renderer.isStyleShelfAtClientPoint(ev.clientX, ev.clientY, activeFloor, viewMode)) {
+    activeTab = 'library';
+    libraryViewMode = 'refs';
+    libraryTagFilter = 'language-guide';
+    lastPanelKey = '';
+    renderChrome();
+    return;
+  }
+  const hit = renderer.getAgentAtClientPoint(ev.clientX, ev.clientY, activeFloor, viewMode);
   if (hit) {
     selectedAgentId = hit;
     activeTab = 'inspector';
@@ -1060,6 +1721,30 @@ tabInspectorBtn.addEventListener('click', () => {
 });
 
 panelScrollEl.addEventListener('click', (ev) => {
+  const filesDeptBtn = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-files-dept]');
+  if (filesDeptBtn?.dataset.filesDept) {
+    const val = filesDeptBtn.dataset.filesDept;
+    filesDeptFilter = val === 'research' || val === 'comms' ? val : 'all';
+    selectedProjectFilter = 'all';
+    lastPanelKey = '';
+    renderChrome();
+    return;
+  }
+  const commsFloorBtn = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-comms-floor]');
+  if (commsFloorBtn?.dataset.commsFloor) {
+    const val = commsFloorBtn.dataset.commsFloor;
+    commsFloorFilter = val === '1' || val === '2' ? val : 'all';
+    lastPanelKey = '';
+    renderChrome();
+    return;
+  }
+  const libModeBtn = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-lib-mode]');
+  if (libModeBtn?.dataset.libMode) {
+    libraryViewMode = libModeBtn.dataset.libMode === 'brands' ? 'brands' : 'refs';
+    lastPanelKey = '';
+    renderChrome();
+    return;
+  }
   const openLibBtn = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-open-library]');
   if (openLibBtn) {
     activeTab = 'library';
@@ -1119,6 +1804,11 @@ panelScrollEl.addEventListener('click', (ev) => {
   const inspectBtn = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-inspect-agent]');
   if (inspectBtn?.dataset.inspectAgent) {
     selectedAgentId = inspectBtn.dataset.inspectAgent;
+    const targetAg = snapshot.agents.find((a) => a.id === selectedAgentId);
+    if (targetAg?.floor && targetAg.floor !== activeFloor) {
+      activeFloor = targetAg.floor;
+      lastRosterKey = '';
+    }
     activeTab = 'inspector';
     renderChrome();
     return;
@@ -1128,9 +1818,27 @@ panelScrollEl.addEventListener('click', (ev) => {
     void openLabDeliverable(openBtn.dataset.openPath, false);
     return;
   }
+  const copyCommBtn = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-copy-comm]');
+  if (copyCommBtn?.dataset.copyComm) {
+    const msg = snapshot.messages.find((m) => m.id === copyCommBtn.dataset.copyComm);
+    if (msg) void copyCitationText(msg.full_text || msg.text || '', 'message');
+    return;
+  }
   const revealBtn = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-reveal-path]');
   if (revealBtn?.dataset.revealPath) {
     void openLabDeliverable(revealBtn.dataset.revealPath, true);
+    return;
+  }
+  const toggleCommCard = (ev.target as HTMLElement).closest<HTMLElement>('[data-toggle-comm]');
+  if (toggleCommCard?.dataset.toggleComm && !(ev.target as HTMLElement).closest('button')) {
+    const id = toggleCommCard.dataset.toggleComm;
+    if (expandedCommIds.has(id)) {
+      expandedCommIds.delete(id);
+    } else {
+      expandedCommIds.add(id);
+    }
+    lastPanelKey = '';
+    renderChrome();
   }
 });
 
@@ -1322,9 +2030,9 @@ function tick(nowMs: number): void {
       if (receiver) {
         bubbles.push({
           agentId: p.toId,
-          text: receiver.activity || 'Received!',
+          text: humanizeArrivalBubble(p, receiver),
           color: receiver.accent,
-          expiresAt: nowMs + 2800,
+          expiresAt: nowMs + 3200,
         });
       }
     }
@@ -1349,7 +2057,10 @@ function tick(nowMs: number): void {
 
   renderer.render(
     {
+      viewMode,
+      activeFloor,
       agents: agentMap,
+      brands: snapshot.brands || [],
       packets,
       ripples,
       sparkles,
@@ -1359,6 +2070,10 @@ function tick(nowMs: number): void {
       libraryCount: snapshot.library?.total || 0,
       libraryHovered,
       libraryActive: activeTab === 'library',
+      stairsHovered,
+      wallSwitchHovered,
+      brandWallHovered,
+      styleShelfHovered,
       lightMode,
     },
     nowMs,
@@ -1369,7 +2084,7 @@ function tick(nowMs: number): void {
 requestAnimationFrame(tick);
 
 // --- MCP Apps Host Connection ---
-const app = new App({ name: 'Brummie Researcher Lab', version: '1.6.1' }, {});
+const app = new App({ name: 'Brummie Researcher Lab', version: '2.0.0' }, {});
 
 function applyHostContext(ctx: ReturnType<App['getHostContext']>): void {
   if (!ctx) return;

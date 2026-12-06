@@ -102,6 +102,78 @@ def extract_body_prose(text: str) -> str:
     return " ".join(lines)
 
 
+def estimate_word_pages(text: str, preset: str = "brief") -> Dict[str, Any]:
+    """Estimate printed A4 pages for md_to_academic_docx presets across prose, headings, tables, and references."""
+    parts = re.split(r"(?im)^#{1,3}\s+(?:references|bibliography)\b", text, maxsplit=1)
+    main_part = parts[0]
+    ref_part = parts[1] if len(parts) > 1 else ""
+
+    body_words = len(extract_body_prose(text).split())
+    headings = 0
+    table_count = 0
+    table_rows = 0
+    in_table = False
+    in_code = False
+
+    for raw in main_part.splitlines():
+        s = raw.strip()
+        if s.startswith("```"):
+            in_code = not in_code
+            continue
+        if in_code:
+            continue
+        if s.startswith("#"):
+            headings += 1
+            in_table = False
+        elif s.startswith("|") and s.count("|") >= 2:
+            # Skip markdown separator row (|---|---|)
+            cells = [c.strip() for c in s.strip("|").split("|")]
+            is_sep = bool(cells) and all(re.match(r"^:?-{2,}:?$", c) for c in cells)
+            if not in_table:
+                table_count += 1
+                in_table = True
+            if not is_sep:
+                table_rows += 1
+        elif not s:
+            in_table = False
+
+    ref_lines = [ln.strip() for ln in ref_part.splitlines() if ln.strip() and not ln.strip().startswith("#")]
+    ref_count = len(ref_lines)
+
+    if preset == "manuscript":
+        words_per_page = 320.0
+        heading_w = 0.065
+        table_header_w = 0.08
+        table_row_w = 0.065
+        ref_w = 0.05
+        masthead_w = 0.08
+    else:
+        words_per_page = 500.0
+        heading_w = 0.045
+        table_header_w = 0.06
+        table_row_w = 0.048
+        ref_w = 0.036
+        masthead_w = 0.06
+
+    est = (
+        masthead_w
+        + (body_words / words_per_page)
+        + (headings * heading_w)
+        + (table_count * table_header_w)
+        + (table_rows * table_row_w)
+        + (ref_count * ref_w)
+    )
+    return {
+        "preset": preset,
+        "estimated_pages": round(max(0.1, est), 1),
+        "body_words": body_words,
+        "headings": headings,
+        "table_count": table_count,
+        "table_rows": table_rows,
+        "ref_count": ref_count,
+    }
+
+
 def run_preflight(
     path: Path,
     max_words: Optional[int] = None,
@@ -109,16 +181,26 @@ def run_preflight(
     check_library: bool = True,
     library_dir: Optional[str] = None,
     forbidden: Optional[List[str]] = None,
+    preset: str = "brief",
+    target_pages: Optional[float] = None,
 ) -> Dict[str, Any]:
     raw = _read_text(path)
     body = extract_body_prose(raw)
     body_words = len(body.split())
+    page_est = estimate_word_pages(raw, preset=preset)
 
     errors: List[str] = []
     warnings: List[str] = []
 
     if max_words is not None and body_words > max_words:
         errors.append(f"Body word count ({body_words}) exceeds --max-words limit ({max_words}).")
+
+    if target_pages is not None and page_est["estimated_pages"] > round(target_pages * 1.15, 2):
+        warnings.append(
+            f"Estimated printed length ({page_est['estimated_pages']:.1f} A4 pages under '{preset}' preset) "
+            f"exceeds --target-pages {target_pages:g} "
+            f"({body_words} body words, {page_est['table_rows']} table rows, {page_est['ref_count']} refs)."
+        )
 
     em_count = raw.count("\u2014")
     if em_count:
@@ -202,6 +284,9 @@ def run_preflight(
         "file": str(path),
         "body_words": body_words,
         "max_words": max_words,
+        "estimated_pages": page_est["estimated_pages"],
+        "target_pages": target_pages,
+        "page_breakdown": page_est,
         "citations": citation_summary,
         "errors": errors,
         "warnings": warnings,
@@ -213,6 +298,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="Pre-flight quality gate for academic drafts (.md or .docx)")
     parser.add_argument("draft", help="Path to Markdown or Word draft")
     parser.add_argument("--max-words", type=int, help="Maximum allowed body prose word count")
+    parser.add_argument("--preset", choices=("brief", "manuscript"), default="brief", help="Word layout preset for page estimation (default: brief)")
+    parser.add_argument("--target-pages", type=float, default=None, help="Target printed A4 page budget (warns if estimate exceeds target by >15%)")
     parser.add_argument("--us-english", action="store_true", help="Disable British English spelling check")
     parser.add_argument("--no-library-check", action="store_true", help="Skip Lab Reference Library check")
     parser.add_argument("--library-dir", help="Optional override path to Lab Reference Library")
@@ -233,11 +320,19 @@ def main(argv: Optional[List[str]] = None) -> int:
         check_library=not args.no_library_check,
         library_dir=args.library_dir,
         forbidden=forbidden,
+        preset=args.preset,
+        target_pages=args.target_pages,
     )
 
     cap_txt = f" / {res['max_words']} max" if res["max_words"] else ""
+    tgt_txt = f" / target {res['target_pages']:g}" if res["target_pages"] else ""
+    pb = res["page_breakdown"]
     print(f"Pre-flight report for {p.name}:")
     print(f"  Body word count: {res['body_words']}{cap_txt}")
+    print(
+        f"  Estimated pages: {res['estimated_pages']:.1f} A4 ({pb['preset']} preset; "
+        f"{pb['table_rows']} table rows, {pb['ref_count']} refs){tgt_txt}"
+    )
     c = res["citations"]
     print(f"  Library DOIs/keys: {c['matched']} matched, {c['unverified']} unverified, {c['missing']} missing")
     print(f"  Errors: {len(res['errors'])} | Warnings: {len(res['warnings'])}")

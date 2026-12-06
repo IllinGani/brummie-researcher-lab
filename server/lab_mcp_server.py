@@ -30,7 +30,7 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 PLUGIN_ROOT = Path(__file__).resolve().parent.parent
 APP_URI = "ui://brummie-lab/app.html"
 SERVER_NAME = "brummie-researcher-lab"
-SERVER_VERSION = "1.6.1"
+SERVER_VERSION = "2.0.0"
 
 _LIB_SCRIPTS_DIR = str(PLUGIN_ROOT / "skills" / "lab-reference-library" / "scripts")
 if _LIB_SCRIPTS_DIR not in sys.path:
@@ -132,6 +132,51 @@ SPECIALISTS: List[Dict[str, Any]] = [
         "skills": ["mixed-methods-triangulation"],
         "specialty": "Quant + qual triangulation, joint displays & GRAMMS",
     },
+    # --- Floor 2: Comms Studio ---
+    {
+        "id": "comms-manager",
+        "name": "Comms Manager",
+        "short": "Comms Manager",
+        "accent": "#F97316",
+        "floor": 2,
+        "department": "comms",
+        "wing": "Comms Studio Hub",
+        "skills": ["comms-brand-studio"],
+        "specialty": "Campaign strategy, Brand Kits, carousels & branded posts",
+    },
+    {
+        "id": "web-newsletter-designer",
+        "name": "Web & Newsletter Designer",
+        "short": "Web & Newsletter",
+        "accent": "#38BDF8",
+        "floor": 2,
+        "department": "comms",
+        "wing": "Digital & Web Desk",
+        "skills": ["html-newsletter-and-web", "comms-brand-studio"],
+        "specialty": "Brevo inline-CSS newsletters, web apps & dark-mode previews",
+    },
+    {
+        "id": "video-reels-producer",
+        "name": "Video & Reels Producer",
+        "short": "Video & Reels",
+        "accent": "#E879F9",
+        "floor": 2,
+        "department": "comms",
+        "wing": "Production Set",
+        "skills": ["video-reels-pipeline", "comms-brand-studio"],
+        "specialty": "Hooks/scripts, 4-stage reel-machine edits, Remotion & FFmpeg",
+    },
+    {
+        "id": "fact-language-checker",
+        "name": "Fact & Language Checker",
+        "short": "Fact & Language",
+        "accent": "#22C55E",
+        "floor": 2,
+        "department": "comms",
+        "wing": "Editorial QA Desk",
+        "skills": ["comms-fact-language-audit", "lab-reference-library"],
+        "specialty": "T1-T4 claim verification, Words Matter audit & safeguarding QA",
+    },
 ]
 
 SPECIALIST_IDS = {s["id"] for s in SPECIALISTS}
@@ -144,17 +189,18 @@ CONTENT_RE = re.compile(r"content=(.+)$", re.DOTALL)
 
 DELIVERABLE_EXTS = {
     ".docx", ".pdf", ".md", ".txt", ".csv", ".tsv", ".xlsx", ".xls",
-    ".png", ".svg", ".jpg", ".jpeg", ".html", ".py", ".r", ".do", ".bib",
+    ".png", ".svg", ".jpg", ".jpeg", ".webp", ".html", ".css", ".srt",
+    ".mp4", ".mov", ".py", ".r", ".do", ".bib",
 }
 INTERNAL_FILE_NAMES = {
     "PEERS.md", "ORIGINAL_REQUEST.md", "SPEC.md", "BRIEFING.md",
     "progress.md", "prompt_draft.md", "GATE_RESULT.md", "handoff.md", "SKILL.md",
 }
 ABS_FILE_RE = re.compile(
-    r"(?:/[A-Za-z0-9._@+\-/]+\.(?:docx|pdf|md|txt|csv|tsv|xlsx|xls|png|svg|jpg|jpeg|html|py|R|r|do|bib))(?=$|[^A-Za-z0-9_])"
+    r"(?:/[A-Za-z0-9._@+\-/]+\.(?:docx|pdf|md|txt|csv|tsv|xlsx|xls|png|svg|jpg|jpeg|webp|html|css|srt|mp4|mov|py|R|r|do|bib))(?=$|[^A-Za-z0-9_])"
 )
 QUOTED_ABS_FILE_RE = re.compile(
-    r"[\"'`](/[^\"'`\n]+\.(?:docx|pdf|md|txt|csv|tsv|xlsx|xls|png|svg|jpg|jpeg|html|py|R|r|do|bib))[\"'`]"
+    r"[\"'`](/[^\"'`\n]+\.(?:docx|pdf|md|txt|csv|tsv|xlsx|xls|png|svg|jpg|jpeg|webp|html|css|srt|mp4|mov|py|R|r|do|bib))[\"'`]"
 )
 
 
@@ -177,6 +223,7 @@ GENERIC_SUBFOLDERS = {
     "scripts", "bid", "data", "docs", "reports", "deliverables",
     "00_admin", "01_protocol", "02_data_raw", "03_code", "04_outputs",
     "05_manuscript_docx", "06_submission",
+    "01_briefs", "02_drafts", "03_review", "04_approved_renders",
 }
 
 
@@ -214,11 +261,11 @@ def _classify_file_kind(ext: str) -> str:
     e = ext.lower()
     if e in (".docx", ".pdf", ".html"):
         return "report"
-    if e in (".png", ".svg", ".jpg", ".jpeg"):
+    if e in (".png", ".svg", ".jpg", ".jpeg", ".webp", ".mp4", ".mov"):
         return "figure"
     if e in (".csv", ".tsv", ".xlsx", ".xls"):
         return "data"
-    if e in (".py", ".r", ".do"):
+    if e in (".py", ".r", ".do", ".css"):
         return "code"
     return "draft"
 
@@ -308,6 +355,14 @@ def _resolve_desk(type_name: str, role: str = "", prompt: str = "") -> str:
 
     # Smart role/prompt routing for teamwork_implementer or custom helpers
     haystack = f"{role or ''} {(prompt or '')[:220]}".lower()
+    if any(k in haystack for k in ("fact-language", "fact check", "language check", "words matter", "language_audit", "safeguarding gate")):
+        return "fact-language-checker"
+    if any(k in haystack for k in ("reel", "remotion", "reel-machine", "storyboard", "video edit", "hookscore", "srt")):
+        return "video-reels-producer"
+    if any(k in haystack for k in ("brevo", "newsletter", "web app", "landing page", "microsite", "html email")):
+        return "web-newsletter-designer"
+    if any(k in haystack for k in ("comms manager", "brand kit", "carousel", "social post", "campaign brief")):
+        return "comms-manager"
     if any(k in haystack for k in ("ppie", "public involvement", "patient involvement", "co-production", "lay summary", "engagement")):
         return "ppie-officer"
     if any(k in haystack for k in ("mixed method", "triangulat", "joint display", "gramms", "mmat", "meta-inference")):
@@ -374,6 +429,45 @@ class LabStateEngine:
         self._library_cache: Optional[Tuple[str, float, int, Dict[str, Any]]] = None
         self._allowed_files: Set[str] = set()
         self._allowed_urls: Set[str] = set()
+
+    def _load_brands_snapshot(self) -> List[Dict[str, Any]]:
+        """Dynamically load local Brand Kits from ~/.gemini/brummie-lab-comms/brands/ (zero hardcoded handles)."""
+        env_dir = os.environ.get("BRUMMIE_COMMS_DIR", "").strip()
+        comms_dir = Path(env_dir).expanduser() if env_dir else (Path.home() / ".gemini" / "brummie-lab-comms")
+        brands_dir = comms_dir / "brands"
+        files: List[Path] = []
+        if brands_dir.is_dir():
+            try:
+                files = sorted(p for p in brands_dir.glob("*.json") if p.is_file())
+            except OSError:
+                files = []
+        template_path = PLUGIN_ROOT / "skills" / "comms-brand-studio" / "templates" / "example-brand.json"
+        if not files and template_path.is_file():
+            files = [template_path]
+
+        out: List[Dict[str, Any]] = []
+        for f in files[:24]:
+            try:
+                d = json.loads(f.read_text(encoding="utf-8"))
+                pal = d.get("palette") or {}
+                out.append(
+                    {
+                        "slug": str(d.get("slug") or f.stem),
+                        "display_name": str(d.get("display_name") or f.stem),
+                        "handle": str(d.get("handle") or ""),
+                        "strictness": str(d.get("evidence_strictness") or "brand-accurate"),
+                        "primary": str(pal.get("primary") or "#0F3D5E"),
+                        "secondary": str(pal.get("secondary") or "#14B8A6"),
+                        "accent": str(pal.get("accent") or "#F59E0B"),
+                        "platform": str((d.get("brevo_compliance") or {}).get("platform") or "brevo"),
+                        "rulepacks": list(d.get("domain_rulepacks") or []),
+                        "remotion_licensed": bool((d.get("tool_workspaces") or {}).get("remotion_licensed", False)),
+                        "source": "template" if f == template_path else "local",
+                    }
+                )
+            except Exception:
+                continue
+        return out
 
     def _load_library_snapshot(self) -> Dict[str, Any]:
         """Read ~/.gemini/brummie-lab-library/library.json (cached by mtime & size)."""
@@ -621,7 +715,7 @@ class LabStateEngine:
                                     {
                                         "type_name": type_name,
                                         "role": role,
-                                        "prompt": _truncate(prompt, 240),
+                                        "prompt": _truncate(prompt, 3200),
                                         "model_tier": model_tier,
                                         "ts": ts,
                                     }
@@ -676,7 +770,7 @@ class LabStateEngine:
                                         "id": f"tr-rep-{idx}-{len(replies)}",
                                         "ts": ts,
                                         "sender_cid": sender_id,
-                                        "text": _truncate(body, 260),
+                                        "text": _truncate(body, 3200),
                                     }
                                 )
         except Exception:
@@ -819,13 +913,15 @@ class LabStateEngine:
         if not active_session_id or active_session_id not in {s["id"] for s in parent_sessions}:
             active_session_id = parent_sessions[0]["id"] if parent_sessions else ""
 
-        # Prepare fresh agent state map (PI + 10 specialists)
+        # Prepare fresh agent state map (PI + 14 specialists across Floor 1 & Floor 2)
         agents_state: Dict[str, Dict[str, Any]] = {
             "pi": {
                 "id": "pi",
                 "name": "Principal Investigator",
                 "short": "PI",
                 "accent": "#38BDF8",
+                "floor": 1,
+                "department": "research",
                 "wing": "Central Hub",
                 "skills": ["uk-grant-and-impact"],
                 "specialty": "Lab Coordinator & Synthesis (illingani.co.uk)",
@@ -845,6 +941,8 @@ class LabStateEngine:
                 "name": spec["name"],
                 "short": spec["short"],
                 "accent": spec["accent"],
+                "floor": int(spec.get("floor", 1)),
+                "department": str(spec.get("department", "research")),
                 "wing": spec["wing"],
                 "skills": list(spec["skills"]),
                 "specialty": spec["specialty"],
@@ -884,11 +982,19 @@ class LabStateEngine:
             ag = agents_state.get(agent_id) or agents_state["pi"]
             ext = resolved.suffix.lower()
             project, subfolder = _extract_project_and_subfolder(resolved)
+            low_path = key.lower()
+            comms_subfolders = {"01_briefs", "02_drafts", "03_review", "04_approved_renders"}
+            is_comms = (
+                ag.get("department") == "comms"
+                or subfolder.lower() in comms_subfolders
+                or any(k in low_path for k in ("carousel", "brevo", "newsletter", "_slide_", "reel_script", "campaign"))
+            )
             files_by_path[key] = {
                 "path": key,
                 "name": resolved.name,
                 "ext": ext,
                 "kind": _classify_file_kind(ext),
+                "department": "comms" if is_comms else "research",
                 "size": size,
                 "mtime": mtime,
                 "project": project,
@@ -966,7 +1072,8 @@ class LabStateEngine:
                         "to_label": to_label,
                         "kind": kind,
                         "model_tier": model_tier,
-                        "text": _truncate(text, 240),
+                        "text": _truncate(text, 220),
+                        "full_text": _truncate(text, 3200),
                     }
                 )
                 if from_desk in agents_state:
@@ -1150,17 +1257,75 @@ class LabStateEngine:
         active_count = sum(
             1 for aid, st in agents_state.items() if aid != "pi" and st["status"] == "working"
         )
+        floor1_active = sum(
+            1 for aid, st in agents_state.items()
+            if aid != "pi" and st.get("floor", 1) == 1 and st["status"] == "working"
+        )
+        floor2_active = sum(
+            1 for aid, st in agents_state.items()
+            if st.get("floor", 1) == 2 and st["status"] == "working"
+        )
         done_count = sum(
             1 for aid, st in agents_state.items() if aid != "pi" and st["status"] == "done"
         )
+
+        # Auto-discover programmatically rendered sibling outputs inside touched project folders
+        # (e.g. 1080x1350 carousel PNGs, Brevo preview HTMLs, figures, or Word exports created by scripts)
+        auto_subfolders = {
+            "04_approved_renders": "comms-manager",
+            "03_review": "fact-language-checker",
+            "02_drafts": "comms-manager",
+            "01_briefs": "comms-manager",
+            "figures": "scientific-figure-designer",
+            "05_manuscript_docx": "academic-editor",
+            "outputs": "quantitative-statistician",
+        }
+        touched_roots: Set[Path] = set()
+        for fpath_str in list(files_by_path.keys()):
+            try:
+                fp = Path(fpath_str)
+                par = fp.parent
+                if par.name.lower() in GENERIC_SUBFOLDERS and par.parent.name not in ("", "/", "scratch", "tmp"):
+                    touched_roots.add(par.parent)
+                elif par.name not in ("", "/", "scratch", "tmp", "Desktop", "Documents"):
+                    touched_roots.add(par)
+            except Exception:
+                continue
+
+        for root_dir in list(touched_roots)[:8]:
+            for sub_name, default_ag in auto_subfolders.items():
+                sub_dir = root_dir / sub_name
+                try:
+                    if not sub_dir.is_dir():
+                        continue
+                    children = sorted(
+                        (p for p in sub_dir.iterdir() if p.is_file()),
+                        key=lambda p: p.stat().st_mtime,
+                        reverse=True,
+                    )
+                except OSError:
+                    continue
+                for child in children[:24]:
+                    if child.name.startswith(".") or child.suffix.lower() not in DELIVERABLE_EXTS:
+                        continue
+                    # Skip helper scripts inside drafts when already rendering deliverables
+                    if sub_name == "02_drafts" and child.suffix.lower() in (".py", ".swift"):
+                        continue
+                    ag_pick = default_ag
+                    if sub_name == "04_approved_renders" and child.suffix.lower() == ".html":
+                        ag_pick = "web-newsletter-designer"
+                    elif sub_name == "04_approved_renders" and child.suffix.lower() in (".mp4", ".mov", ".srt"):
+                        ag_pick = "video-reels-producer"
+                    register_file(str(child), ag_pick)
 
         kind_rank = {"report": 0, "figure": 1, "draft": 2, "data": 3, "code": 4}
         files_list = sorted(
             files_by_path.values(),
             key=lambda f: (kind_rank.get(f["kind"], 5), -float(f.get("mtime", 0))),
-        )[:80]
+        )[:120]
 
         library_snap = self._load_library_snapshot()
+        brands_snap = self._load_brands_snapshot()
 
         return {
             "server_time": round(now, 3),
@@ -1172,6 +1337,8 @@ class LabStateEngine:
             "sessions": parent_sessions[:12],
             "stats": {
                 "active_specialists": active_count,
+                "floor1_active": floor1_active,
+                "floor2_active": floor2_active,
                 "completed_specialists": done_count,
                 "total_specialists": len(SPECIALISTS),
                 "total_messages": len(comms),
@@ -1180,6 +1347,7 @@ class LabStateEngine:
             "messages": comms,
             "files": files_list,
             "library": library_snap,
+            "brands": brands_snap,
         }
 
     def open_allowed_file(self, raw_path: str, reveal: bool = False) -> Dict[str, Any]:

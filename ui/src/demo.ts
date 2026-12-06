@@ -177,12 +177,90 @@ export function createIdleSnapshot(): LabSnapshot {
       name: 'Mixed Methods Researcher',
       short: 'Mixed Methods Researcher',
       accent: '#06B6D4',
+      floor: 1,
+      department: 'research',
       wing: 'Community & Triangulation Wing',
       skills: ['mixed-methods-triangulation'],
       specialty: 'Quant + qual triangulation, joint displays & GRAMMS',
       status: 'idle',
       activity: 'At station',
       role: 'Mixed Methods Researcher',
+      model_tier: '',
+      current_task: '',
+      last_ts: 0,
+      message_count: 0,
+      tools_used: [],
+    },
+    {
+      id: 'comms-manager',
+      name: 'Comms Manager',
+      short: 'Comms Manager',
+      accent: '#F97316',
+      floor: 2,
+      department: 'comms',
+      wing: 'Comms Studio Hub',
+      skills: ['comms-brand-studio'],
+      specialty: 'Campaign strategy, Brand Kits, carousels & branded posts',
+      status: 'idle',
+      activity: 'At studio desk',
+      role: 'Comms Manager',
+      model_tier: '',
+      current_task: '',
+      last_ts: 0,
+      message_count: 0,
+      tools_used: [],
+    },
+    {
+      id: 'web-newsletter-designer',
+      name: 'Web & Newsletter Designer',
+      short: 'Web & Newsletter',
+      accent: '#38BDF8',
+      floor: 2,
+      department: 'comms',
+      wing: 'Digital & Web Desk',
+      skills: ['html-newsletter-and-web', 'comms-brand-studio'],
+      specialty: 'Brevo inline-CSS newsletters, web apps & dark-mode previews',
+      status: 'idle',
+      activity: 'At studio desk',
+      role: 'Web & Newsletter Designer',
+      model_tier: '',
+      current_task: '',
+      last_ts: 0,
+      message_count: 0,
+      tools_used: [],
+    },
+    {
+      id: 'video-reels-producer',
+      name: 'Video & Reels Producer',
+      short: 'Video & Reels',
+      accent: '#E879F9',
+      floor: 2,
+      department: 'comms',
+      wing: 'Production Set',
+      skills: ['video-reels-pipeline', 'comms-brand-studio'],
+      specialty: 'Hooks/scripts, 4-stage reel-machine edits, Remotion & FFmpeg',
+      status: 'idle',
+      activity: 'On production set',
+      role: 'Video & Reels Producer',
+      model_tier: '',
+      current_task: '',
+      last_ts: 0,
+      message_count: 0,
+      tools_used: [],
+    },
+    {
+      id: 'fact-language-checker',
+      name: 'Fact & Language Checker',
+      short: 'Fact & Language',
+      accent: '#22C55E',
+      floor: 2,
+      department: 'comms',
+      wing: 'Editorial QA Desk',
+      skills: ['comms-fact-language-audit', 'lab-reference-library'],
+      specialty: 'T1-T4 claim verification, Words Matter audit & safeguarding QA',
+      status: 'idle',
+      activity: 'At QA desk',
+      role: 'Fact & Language Checker',
       model_tier: '',
       current_task: '',
       last_ts: 0,
@@ -199,12 +277,29 @@ export function createIdleSnapshot(): LabSnapshot {
     sessions: [],
     stats: {
       active_specialists: 0,
+      floor1_active: 0,
+      floor2_active: 0,
       completed_specialists: 0,
-      total_specialists: 10,
+      total_specialists: 14,
       total_messages: 0,
     },
     agents,
     messages: [],
+    brands: [
+      {
+        slug: 'example-brand',
+        display_name: 'Example Public Health Studio',
+        handle: '@example_researcher',
+        strictness: 'strict-academic',
+        primary: '#0F3D5E',
+        secondary: '#14B8A6',
+        accent: '#F59E0B',
+        platform: 'brevo',
+        rulepacks: ['words-matter-gambling'],
+        remotion_licensed: false,
+        source: 'template',
+      },
+    ],
   };
 }
 
@@ -621,6 +716,90 @@ const DEMO_SCRIPT: DemoBeat[] = [
       };
     },
   },
+  {
+    delayMs: 14500,
+    apply: (snap, ts) => {
+      const pi = snap.agents.find((a) => a.id === 'pi')!;
+      const comms = snap.agents.find((a) => a.id === 'comms-manager')!;
+      const web = snap.agents.find((a) => a.id === 'web-newsletter-designer')!;
+      const vid = snap.agents.find((a) => a.id === 'video-reels-producer')!;
+      pi.status = 'working';
+      pi.activity = 'Briefing Floor 2 Studio';
+      comms.status = 'working';
+      comms.model_tier = 'full';
+      comms.activity = 'Translating Evidence Card';
+      comms.tools_used = ['brand_kit.py', 'Evidence Boundaries Card'];
+      comms.last_ts = ts;
+      web.status = 'working';
+      web.model_tier = 'full';
+      web.activity = 'Building Brevo HTML';
+      web.tools_used = ['newsletter_preflight.py'];
+      web.last_ts = ts;
+      vid.status = 'working';
+      vid.model_tier = 'full';
+      vid.activity = 'Scripting 45s Reel';
+      vid.tools_used = ['ig-reel', 'video_edit_toolkit.py'];
+      vid.last_ts = ts;
+      comms.message_count++;
+      return {
+        id: `demo-11-${ts}`,
+        ts,
+        from: 'pi',
+        to: 'comms-manager',
+        kind: 'delegate',
+        model_tier: 'full',
+        text: 'Floor 1 -> Floor 2 handoff: build Brevo newsletter, 45s Reel script, and carousel from the approved Evidence Boundaries Card.',
+      };
+    },
+  },
+  {
+    delayMs: 16200,
+    apply: (snap, ts) => {
+      const comms = snap.agents.find((a) => a.id === 'comms-manager')!;
+      const web = snap.agents.find((a) => a.id === 'web-newsletter-designer')!;
+      const vid = snap.agents.find((a) => a.id === 'video-reels-producer')!;
+      const qa = snap.agents.find((a) => a.id === 'fact-language-checker')!;
+      const pi = snap.agents.find((a) => a.id === 'pi')!;
+      comms.status = 'done';
+      comms.activity = 'Campaign pack ready';
+      web.status = 'done';
+      web.activity = 'Brevo pre-flight PASS';
+      vid.status = 'done';
+      vid.activity = 'Script & safe-zones ready';
+      qa.status = 'done';
+      qa.model_tier = 'full';
+      qa.activity = 'Words Matter QA PASS';
+      qa.tools_used = ['language_audit.py', 'lab_library.py'];
+      qa.last_ts = ts;
+      pi.status = 'done';
+      pi.activity = 'Research & Comms ready!';
+      qa.message_count++;
+      if (snap.files) {
+        snap.files.push({
+          path: '/demo/birmingham_violence_eval/04_approved_renders/newsletter_brevo_preview.html',
+          name: 'newsletter_brevo_preview.html',
+          ext: '.html',
+          kind: 'report',
+          size: 14200,
+          mtime: ts,
+          project: 'birmingham_violence_eval',
+          subfolder: '04_approved_renders',
+          agent_id: 'web-newsletter-designer',
+          agent_name: 'Web & Newsletter Designer',
+          accent: '#38BDF8',
+        });
+      }
+      return {
+        id: `demo-12-${ts}`,
+        ts,
+        from: 'fact-language-checker',
+        to: 'comms-manager',
+        kind: 'message',
+        model_tier: 'full',
+        text: 'PASS: T2 causal verbs verified against Lab Library, zero orphan numbers, Words Matter non-stigmatising language & UK signposting confirmed.',
+      };
+    },
+  },
 ];
 
 export class DemoController {
@@ -665,7 +844,7 @@ export class DemoController {
 
       const loopTimer = window.setTimeout(() => {
         if (this.running) runCycle();
-      }, 17200);
+      }, 21200);
       this.timers.push(loopTimer);
     };
 

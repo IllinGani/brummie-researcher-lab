@@ -1,0 +1,68 @@
+{
+  "slug": "example-brand",
+  "display_name": "Example Public Health Studio",
+  "handle": "@example_researcher",
+  "website": "https://example.org",
+  "department": "public-health-comms",
+  "evidence_strictness": "strict-academic",
+  "palette": {
+    "primary": "#0F3D5E",
+    "secondary": "#14B8A6",
+    "accent": "#F59E0B",
+    "background_light": "#F8FAFC",
+    "background_dark": "#0B1928",
+    "text_light": "#0F172A",
+    "text_dark": "#F8FAFC"
+  },
+  "typography": {
+    "heading": "Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Arial, sans-serif",
+    "body": "-apple-system, BlinkMacSystemFont, Segoe UI, Arial, sans-serif",
+    "mono": "ui-monospace, Menlo, Consolas, monospace"
+  },
+  "audience": {
+    "primary": "Public readers, practitioners, and policymakers",
+    "reading_age_target": "12-14 (plain British English)",
+    "language": "en-GB"
+  },
+  "voice": {
+    "pillars": [
+      "Clear, human, evidence-grounded communication",
+      "Upstream systems framing without blame or stigma"
+    ],
+    "avoid": [
+      "em-dashes",
+      "generic AI filler",
+      "causal overclaiming"
+    ]
+  },
+  "domain_rulepacks": [
+    "words-matter-gambling"
+  ],
+  "commercial_firewall": {
+    "brevo_list_segment": "public-readers",
+    "ban_cross_brand_commercial_ctas": true,
+    "no_learner_pii": true
+  },
+  "brevo_compliance": {
+    "platform": "brevo",
+    "sender_name": "Example Research Studio",
+    "legal_entity": "Example Research Studio Ltd",
+    "postal_address": "1 Example Street, Birmingham, B1 1AA, UK",
+    "privacy_url": "https://example.org/privacy",
+    "required_tags": [
+      "{{ unsubscribe }}",
+      "{{ mirror }}"
+    ]
+  },
+  "tool_workspaces": {
+    "ig_skills_dir": "",
+    "reel_machine_home": "",
+    "remotion_project": "",
+    "remotion_licensed": false
+  },
+  "default_hashtags": [
+    "#PublicHealth",
+    "#EvidenceBased",
+    "#HealthEquity"
+  ]
+}

@@ -21,10 +21,10 @@ MAX_LOG_BYTES = 2 * 1024 * 1024  # 2 MiB rotation cap
 KEEP_TAIL_LINES = 600
 
 _ABS_FILE_RE = re.compile(
-    r"(?:/[A-Za-z0-9._@+\-/]+\.(?:docx|pdf|md|txt|csv|tsv|xlsx|xls|png|svg|jpg|jpeg|html|py|R|r|do|bib))(?=$|[^A-Za-z0-9_])"
+    r"(?:/[A-Za-z0-9._@+\-/]+\.(?:docx|pdf|md|txt|csv|tsv|xlsx|xls|png|svg|jpg|jpeg|webp|html|css|srt|mp4|mov|py|R|r|do|bib))(?=$|[^A-Za-z0-9_])"
 )
 _QUOTED_FILE_RE = re.compile(
-    r"[\"'`](/[^\"'`\n]+\.(?:docx|pdf|md|txt|csv|tsv|xlsx|xls|png|svg|jpg|jpeg|html|py|R|r|do|bib))[\"'`]"
+    r"[\"'`](/[^\"'`\n]+\.(?:docx|pdf|md|txt|csv|tsv|xlsx|xls|png|svg|jpg|jpeg|webp|html|css|srt|mp4|mov|py|R|r|do|bib))[\"'`]"
 )
 _LIB_OP_RE = re.compile(
     r"lab_library\.py\S*\s+(?:--library-dir\s+\S+\s+)?(add|import-mendeley|ingest|search|cite|verify|audit|init|stats)"
@@ -60,13 +60,13 @@ def _extract_args_summary(tool_name: str, args: Dict[str, Any]) -> Dict[str, Any
         return {
             "type_name": str(args.get("TypeName") or args.get("type_name") or ""),
             "role": _truncate(args.get("Role") or args.get("role") or "", 80),
-            "prompt": _truncate(args.get("Prompt") or args.get("prompt") or "", 260),
+            "prompt": _truncate(args.get("Prompt") or args.get("prompt") or "", 2400),
             "model": str(args.get("Model") or "inherit"),
         }
     if name == "send_message":
         return {
             "recipient": str(args.get("Recipient") or args.get("recipient") or ""),
-            "message": _truncate(args.get("Message") or args.get("message") or "", 260),
+            "message": _truncate(args.get("Message") or args.get("message") or "", 2400),
         }
     if name == "manage_subagents":
         return {

@@ -1,24 +1,32 @@
 import type {
   AnimatedPacket,
   ArrivalRipple,
+  BrandKitSummary,
   CompletionSparkle,
   LabAgent,
   SpeechBubble,
 } from './types';
 
 export const VIRTUAL_W = 512;
+export const FLAT_W = 824;
 export const VIRTUAL_H = 316;
+
+export type LabViewMode = 'floors' | 'flat';
 
 interface StationLayout {
   id: string;
+  floor: 1 | 2;
   x: number;
   y: number;
+  flatX?: number;
+  flatY?: number;
   skin: string;
   hair: string;
   hairStyle: 'short' | 'bun' | 'curly' | 'parted' | 'bob' | 'spiky';
   glasses?: boolean;
   headset?: boolean;
   labelLines: string[];
+  shortLabel?: string;
   prop:
     | 'pi'
     | 'redpen'
@@ -30,7 +38,11 @@ interface StationLayout {
     | 'phreview'
     | 'did'
     | 'quantstats'
-    | 'mixed';
+    | 'mixed'
+    | 'comms'
+    | 'webnews'
+    | 'videoreels'
+    | 'factcheck';
 }
 
 /**
@@ -45,6 +57,7 @@ interface StationLayout {
 export const STATIONS: Record<string, StationLayout> = {
   pi: {
     id: 'pi',
+    floor: 1,
     x: 256,
     y: 158,
     skin: '#D69E72',
@@ -53,9 +66,10 @@ export const STATIONS: Record<string, StationLayout> = {
     labelLines: ['Principal Investigator'],
     prop: 'pi',
   },
-  // --- Top Wing ---
+  // --- Floor 1 Top Wing ---
   'peer-reviewer': {
     id: 'peer-reviewer',
+    floor: 1,
     x: 72,
     y: 86,
     skin: '#ECC4A0',
@@ -67,6 +81,7 @@ export const STATIONS: Record<string, StationLayout> = {
   },
   'academic-editor': {
     id: 'academic-editor',
+    floor: 1,
     x: 192,
     y: 80,
     skin: '#D69E72',
@@ -77,6 +92,7 @@ export const STATIONS: Record<string, StationLayout> = {
   },
   'lab-administrator': {
     id: 'lab-administrator',
+    floor: 1,
     x: 320,
     y: 80,
     skin: '#F1C29B',
@@ -88,6 +104,7 @@ export const STATIONS: Record<string, StationLayout> = {
   },
   'qualitative-researcher': {
     id: 'qualitative-researcher',
+    floor: 1,
     x: 440,
     y: 86,
     skin: '#E0AC84',
@@ -97,9 +114,10 @@ export const STATIONS: Record<string, StationLayout> = {
     labelLines: ['Qualitative', 'Researcher'],
     prop: 'sticky',
   },
-  // --- Middle Flanks ---
+  // --- Floor 1 Middle Flanks ---
   'scientific-figure-designer': {
     id: 'scientific-figure-designer',
+    floor: 1,
     x: 72,
     y: 164,
     skin: '#A5694F',
@@ -110,6 +128,7 @@ export const STATIONS: Record<string, StationLayout> = {
   },
   'ppie-officer': {
     id: 'ppie-officer',
+    floor: 1,
     x: 440,
     y: 164,
     skin: '#C98A5B',
@@ -118,9 +137,10 @@ export const STATIONS: Record<string, StationLayout> = {
     labelLines: ['PPIE Officer'],
     prop: 'ppie',
   },
-  // --- Bottom Wing ---
+  // --- Floor 1 Bottom Wing ---
   'public-health-reviewer': {
     id: 'public-health-reviewer',
+    floor: 1,
     x: 72,
     y: 244,
     skin: '#8D5524',
@@ -132,6 +152,7 @@ export const STATIONS: Record<string, StationLayout> = {
   },
   economist: {
     id: 'economist',
+    floor: 1,
     x: 192,
     y: 250,
     skin: '#C68642',
@@ -143,6 +164,7 @@ export const STATIONS: Record<string, StationLayout> = {
   },
   'quantitative-statistician': {
     id: 'quantitative-statistician',
+    floor: 1,
     x: 320,
     y: 250,
     skin: '#F3CFAF',
@@ -154,6 +176,7 @@ export const STATIONS: Record<string, StationLayout> = {
   },
   'mixed-methods-researcher': {
     id: 'mixed-methods-researcher',
+    floor: 1,
     x: 440,
     y: 244,
     skin: '#F1C29B',
@@ -163,10 +186,74 @@ export const STATIONS: Record<string, StationLayout> = {
     labelLines: ['Mixed Methods', 'Researcher'],
     prop: 'mixed',
   },
+  // --- Floor 2: Creative Comms Studio ---
+  'comms-manager': {
+    id: 'comms-manager',
+    floor: 2,
+    x: 256,
+    y: 162,
+    flatX: 576,
+    flatY: 164,
+    skin: '#C98A5B',
+    hair: '#1E293B',
+    hairStyle: 'parted',
+    headset: true,
+    labelLines: ['Comms Manager'],
+    shortLabel: 'Comms Mgr',
+    prop: 'comms',
+  },
+  'web-newsletter-designer': {
+    id: 'web-newsletter-designer',
+    floor: 2,
+    x: 122,
+    y: 92,
+    flatX: 748,
+    flatY: 84,
+    skin: '#ECC4A0',
+    hair: '#0F172A',
+    hairStyle: 'bob',
+    glasses: true,
+    labelLines: ['Web & Newsletter', 'Designer'],
+    shortLabel: 'Web & News',
+    prop: 'webnews',
+  },
+  'fact-language-checker': {
+    id: 'fact-language-checker',
+    floor: 2,
+    x: 356,
+    y: 92,
+    flatX: 576,
+    flatY: 84,
+    skin: '#A5694F',
+    hair: '#3F2718',
+    hairStyle: 'bun',
+    glasses: true,
+    labelLines: ['Fact & Language', 'Checker'],
+    shortLabel: 'Fact & Lang',
+    prop: 'factcheck',
+  },
+  'video-reels-producer': {
+    id: 'video-reels-producer',
+    floor: 2,
+    x: 186,
+    y: 242,
+    flatX: 748,
+    flatY: 244,
+    skin: '#D69E72',
+    hair: '#312E81',
+    hairStyle: 'spiky',
+    headset: true,
+    labelLines: ['Video & Reels', 'Producer'],
+    shortLabel: 'Video/Reels',
+    prop: 'videoreels',
+  },
 };
 
 export interface RenderState {
+  viewMode: LabViewMode;
+  activeFloor: 1 | 2;
   agents: Map<string, LabAgent>;
+  brands: BrandKitSummary[];
   packets: AnimatedPacket[];
   ripples: ArrivalRipple[];
   sparkles: CompletionSparkle[];
@@ -176,11 +263,32 @@ export interface RenderState {
   libraryCount: number;
   libraryHovered: boolean;
   libraryActive: boolean;
+  stairsHovered: boolean;
+  wallSwitchHovered: boolean;
+  brandWallHovered: boolean;
+  styleShelfHovered: boolean;
   lightMode: boolean;
 }
 
 const LIBRARY_BOX = { x: 348, y: 7, w: 56, h: 36 };
 const LIBRARY_ANCHOR = { x: 376, y: 26 };
+const STAIRS_F1_BOX = { x: 132, y: 8, w: 34, h: 35 };
+const STAIRS_F1_ANCHOR = { x: 149, y: 26 };
+const STAIRS_F2_BOX = { x: 446, y: 52, w: 52, h: 44 };
+const STAIRS_F2_ANCHOR = { x: 472, y: 74 };
+const WALL_SWITCH_F1_BOX = { x: 488, y: 11, w: 18, h: 24 };
+const WALL_SWITCH_F2_BOX = { x: 474, y: 11, w: 18, h: 24 };
+const BRAND_WALL_BOX = { x: 294, y: 8, w: 62, h: 31 };
+const STYLE_SHELF_BOX = { x: 368, y: 8, w: 54, h: 31 };
+const FLAT_BRAND_WALL_BOX = { x: 678, y: 8, w: 60, h: 31 };
+const FLAT_STYLE_SHELF_BOX = { x: 748, y: 8, w: 54, h: 31 };
+
+function stationPos(st: StationLayout, viewMode: LabViewMode): { x: number; y: number } {
+  if (viewMode === 'flat' && st.flatX !== undefined && st.flatY !== undefined) {
+    return { x: st.flatX, y: st.flatY };
+  }
+  return { x: st.x, y: st.y };
+}
 
 interface CatWaypoint {
   x: number;
@@ -236,19 +344,31 @@ export class PixelLabRenderer {
     this.octx.imageSmoothingEnabled = false;
   }
 
-  getAgentAtClientPoint(clientX: number, clientY: number): string | null {
+  private _virtualW(viewMode: LabViewMode): number {
+    return viewMode === 'flat' ? FLAT_W : VIRTUAL_W;
+  }
+
+  getAgentAtClientPoint(
+    clientX: number,
+    clientY: number,
+    floor: 1 | 2 = 1,
+    viewMode: LabViewMode = 'floors',
+  ): string | null {
     const rect = this.canvas.getBoundingClientRect();
     if (rect.width === 0 || rect.height === 0) return null;
-    const vx = ((clientX - rect.left) / rect.width) * VIRTUAL_W;
+    const vw = this._virtualW(viewMode);
+    const vx = ((clientX - rect.left) / rect.width) * vw;
     const vy = ((clientY - rect.top) / rect.height) * VIRTUAL_H;
 
     let bestId: string | null = null;
     let bestDist = 34;
     for (const st of Object.values(STATIONS)) {
-      const dx = vx - st.x;
-      const dy = vy - st.y;
+      if (viewMode === 'floors' && st.floor !== floor) continue;
+      const pos = stationPos(st, viewMode);
+      const dx = vx - pos.x;
+      const dy = vy - pos.y;
       const dist = Math.hypot(dx, dy);
-      const hitRadius = st.id === 'pi' ? 36 : 30;
+      const hitRadius = st.id === 'pi' || st.id === 'comms-manager' ? 36 : 30;
       if (dist < hitRadius && dist < bestDist) {
         bestDist = dist;
         bestId = st.id;
@@ -257,23 +377,78 @@ export class PixelLabRenderer {
     return bestId;
   }
 
-  isLibraryAtClientPoint(clientX: number, clientY: number): boolean {
+  private _pointInBox(
+    clientX: number,
+    clientY: number,
+    box: { x: number; y: number; w: number; h: number },
+    pad = 4,
+    viewMode: LabViewMode = 'floors',
+  ): boolean {
     const rect = this.canvas.getBoundingClientRect();
     if (rect.width === 0 || rect.height === 0) return false;
-    const vx = ((clientX - rect.left) / rect.width) * VIRTUAL_W;
+    const vw = this._virtualW(viewMode);
+    const vx = ((clientX - rect.left) / rect.width) * vw;
     const vy = ((clientY - rect.top) / rect.height) * VIRTUAL_H;
-    return (
-      vx >= LIBRARY_BOX.x - 4 &&
-      vx <= LIBRARY_BOX.x + LIBRARY_BOX.w + 4 &&
-      vy >= LIBRARY_BOX.y - 2 &&
-      vy <= LIBRARY_BOX.y + LIBRARY_BOX.h + 4
-    );
+    return vx >= box.x - pad && vx <= box.x + box.w + pad && vy >= box.y - pad && vy <= box.y + box.h + pad;
   }
 
-  isCatAtClientPoint(clientX: number, clientY: number): boolean {
+  isLibraryAtClientPoint(
+    clientX: number,
+    clientY: number,
+    floor: 1 | 2 = 1,
+    viewMode: LabViewMode = 'floors',
+  ): boolean {
+    if (viewMode === 'floors' && floor !== 1) return false;
+    return this._pointInBox(clientX, clientY, LIBRARY_BOX, 4, viewMode);
+  }
+
+  isStairsAtClientPoint(
+    clientX: number,
+    clientY: number,
+    floor: 1 | 2 = 1,
+    viewMode: LabViewMode = 'floors',
+  ): boolean {
+    if (viewMode === 'flat') return false;
+    return this._pointInBox(clientX, clientY, floor === 1 ? STAIRS_F1_BOX : STAIRS_F2_BOX, 4, viewMode);
+  }
+
+  isWallSwitchAtClientPoint(
+    clientX: number,
+    clientY: number,
+    floor: 1 | 2 = 1,
+    viewMode: LabViewMode = 'floors',
+  ): boolean {
+    const box = viewMode === 'flat' || floor === 1 ? WALL_SWITCH_F1_BOX : WALL_SWITCH_F2_BOX;
+    return this._pointInBox(clientX, clientY, box, 5, viewMode);
+  }
+
+  isBrandWallAtClientPoint(
+    clientX: number,
+    clientY: number,
+    floor: 1 | 2 = 1,
+    viewMode: LabViewMode = 'floors',
+  ): boolean {
+    if (viewMode === 'flat') return this._pointInBox(clientX, clientY, FLAT_BRAND_WALL_BOX, 4, viewMode);
+    if (floor !== 2) return false;
+    return this._pointInBox(clientX, clientY, BRAND_WALL_BOX, 4, viewMode);
+  }
+
+  isStyleShelfAtClientPoint(
+    clientX: number,
+    clientY: number,
+    floor: 1 | 2 = 1,
+    viewMode: LabViewMode = 'floors',
+  ): boolean {
+    if (viewMode === 'flat') return this._pointInBox(clientX, clientY, FLAT_STYLE_SHELF_BOX, 4, viewMode);
+    if (floor !== 2) return false;
+    return this._pointInBox(clientX, clientY, STYLE_SHELF_BOX, 4, viewMode);
+  }
+
+  isCatAtClientPoint(clientX: number, clientY: number, viewMode: LabViewMode = 'floors'): boolean {
     const rect = this.canvas.getBoundingClientRect();
     if (rect.width === 0 || rect.height === 0) return false;
-    const vx = ((clientX - rect.left) / rect.width) * VIRTUAL_W;
+    const vw = this._virtualW(viewMode);
+    const vx = ((clientX - rect.left) / rect.width) * vw;
     const vy = ((clientY - rect.top) / rect.height) * VIRTUAL_H;
     return Math.hypot(vx - this.catX, vy - (this.catY - 4)) < 15;
   }
@@ -507,40 +682,61 @@ export class PixelLabRenderer {
   }
 
   render(state: RenderState, nowMs: number): void {
+    const vw = this._virtualW(state.viewMode);
+    if (this.offscreen.width !== vw) {
+      this.offscreen.width = vw;
+      this.octx.imageSmoothingEnabled = false;
+    }
     const g = this.octx;
     const t = nowMs / 1000;
 
     // Advance the office ginger cat smoothly
     this.updateOfficeCat(state, nowMs);
 
-    // 1. Room background & pixel tile floor
-    this.drawRoom(g, t, state);
+    // 1. Room background & floor
+    if (state.viewMode === 'flat') {
+      this.drawRoom(g, t, state);
+      this.drawWingMats(g, state.lightMode);
+      this.drawFloorCircuits(g, state, t);
+      this.drawCentralRug(g, state.lightMode);
+      this.drawWingDecorations(g, t, state.lightMode);
+      this.drawFlatCommsWing(g, t, state);
+      this.drawWallViewSwitch(g, WALL_SWITCH_F1_BOX, 'flat', state.wallSwitchHovered);
+    } else if (state.activeFloor === 2) {
+      this.drawCommsStudioRoom(g, t, state);
+      this.drawCommsStudioMats(g, state.lightMode);
+      this.drawFloor2Circuits(g, state, t);
+      this.drawCommsStudioDecorations(g, t, state);
+      this.drawWallViewSwitch(g, WALL_SWITCH_F2_BOX, 'floors', state.wallSwitchHovered);
+    } else {
+      this.drawRoom(g, t, state);
+      this.drawWingMats(g, state.lightMode);
+      this.drawFloorCircuits(g, state, t);
+      this.drawCentralRug(g, state.lightMode);
+      this.drawWingDecorations(g, t, state.lightMode);
+      this.drawWallViewSwitch(g, WALL_SWITCH_F1_BOX, 'floors', state.wallSwitchHovered);
+    }
 
-    // 1b. Subtle wing floor mats for the 3 research clusters
-    this.drawWingMats(g, state.lightMode);
+    // 4. Arrival ripples on the active view
+    this.drawRipples(g, state.ripples, nowMs, state.activeFloor, state.viewMode);
 
-    // 2. Subtle floor circuit pathways connecting PI Hub to every station
-    this.drawFloorCircuits(g, state, t);
-
-    // 3. Central rug under PI Hub
-    this.drawCentralRug(g, state.lightMode);
-
-    // 4. Arrival ripples on the floor
-    this.drawRipples(g, state.ripples, nowMs);
-
-    // 5. Sort stations AND the office ginger cat back-to-front by Y so depth overlaps naturally
-    const orderedStations = Object.values(STATIONS).sort((a, b) => a.y - b.y);
+    // 5. Sort visible stations AND the office ginger cat back-to-front by Y
+    const orderedStations = Object.values(STATIONS)
+      .filter((s) => state.viewMode === 'flat' || s.floor === state.activeFloor)
+      .sort((a, b) => stationPos(a, state.viewMode).y - stationPos(b, state.viewMode).y);
     let catDrawn = false;
     for (const st of orderedStations) {
-      if (!catDrawn && this.catY < st.y + 4) {
+      const pos = stationPos(st, state.viewMode);
+      if (!catDrawn && this.catY < pos.y + 4) {
         this.drawOfficeCat(g, t, nowMs);
         catDrawn = true;
       }
       const agent = state.agents.get(st.id);
       if (!agent) continue;
+      const drawSt = pos.x === st.x && pos.y === st.y ? st : { ...st, x: pos.x, y: pos.y };
       this.drawStation(
         g,
-        st,
+        drawSt,
         agent,
         t,
         state.selectedId === st.id,
@@ -552,14 +748,15 @@ export class PixelLabRenderer {
     }
 
     // 6. Flying animated pixel message packets & completion sparkle pops
-    this.drawPackets(g, state.packets, t);
-    this.drawSparkles(g, state.sparkles, nowMs);
+    this.drawPackets(g, state.packets, t, state.activeFloor, state.viewMode);
+    this.drawSparkles(g, state.sparkles, nowMs, state.activeFloor, state.viewMode);
 
-    // Sync main canvas backing store to native DPR so overlays stay Retina-sharp
-    const dpr = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
+    // Sync main canvas backing store to native DPR (capped safely under high zoom) so overlays stay Retina-sharp
+    const baseDpr = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
     const rect = this.canvas.getBoundingClientRect();
-    const cssW = rect.width > 20 ? rect.width : VIRTUAL_W * 2;
+    const cssW = rect.width > 20 ? rect.width : vw * 2;
     const cssH = rect.height > 20 ? rect.height : VIRTUAL_H * 2;
+    const dpr = Math.max(1, Math.min(baseDpr, 3200 / Math.max(1, cssW)));
     const targetW = Math.round(cssW * dpr);
     const targetH = Math.round(cssH * dpr);
     if (this.canvas.width !== targetW || this.canvas.height !== targetH) {
@@ -575,7 +772,7 @@ export class PixelLabRenderer {
       this.offscreen,
       0,
       0,
-      VIRTUAL_W,
+      vw,
       VIRTUAL_H,
       0,
       0,
@@ -746,6 +943,27 @@ export class PixelLabRenderer {
     this.px(g, wx + 35, wy, 2, wh, '#0A1926');
     this.px(g, wx + 70, wy, 2, wh, '#0A1926');
     this.px(g, wx - 3, wy + wh + 1, ww + 6, 3, '#334155');
+
+    // --- Floor 1 Staircase Doorway UP to Floor 2 (Comms Studio — hidden in Flat mode!) ---
+    if (state.viewMode === 'floors') {
+      const sx = STAIRS_F1_BOX.x;
+      const sy = STAIRS_F1_BOX.y;
+      const sw = STAIRS_F1_BOX.w;
+      const sh = STAIRS_F1_BOX.h;
+      if (state.stairsHovered) {
+        this.px(g, sx - 2, sy - 1, sw + 4, sh + 2, '#F97316');
+      }
+      this.px(g, sx, sy, sw, sh, '#0F172A');
+      this.px(g, sx + 2, sy + 2, sw - 4, sh - 2, '#1E293B');
+      for (let step = 0; step < 6; step++) {
+        const ty = sy + sh - 5 - step * 4;
+        const inset = step * 2;
+        this.px(g, sx + 4 + inset, ty, sw - 8 - inset, 2, step % 2 === 0 ? '#94A3B8' : '#64748B');
+      }
+      this.px(g, sx + 12, sy + 4, sw - 16, 4, 'rgba(249, 115, 22, 0.35)');
+      this.px(g, sx + 6, sy + 6, 1, 3, '#FB923C');
+      this.px(g, sx + 5, sy + 7, 3, 1, '#FB923C');
+    }
 
     // --- Centre Lab Whiteboard ("BRUMMIE RESEARCHER LAB" + mini causal DAG) ---
     const bx = 174;
@@ -925,6 +1143,966 @@ export class PixelLabRenderer {
       'rgba(94, 234, 212, 0.36)',
       'rgba(20, 184, 166, 0.24)',
     );
+    // 4. Visualisation Hub (left flank: Scientific Figure Designer)
+    drawMat(
+      12,
+      127,
+      108,
+      74,
+      `rgba(54, 28, 16, ${a})`,
+      'rgba(253, 186, 116, 0.38)',
+      'rgba(251, 146, 60, 0.24)',
+    );
+  }
+
+  private drawWingDecorations(
+    g: CanvasRenderingContext2D,
+    t: number,
+    lightMode: boolean,
+  ): void {
+    const shadow = 'rgba(0, 0, 0, 0.26)';
+    const woodDark = '#5C3A21';
+    const woodMid = '#854D27';
+    const woodTop = '#A1623B';
+
+    // =========================================================================
+    // 1. PUBLISHING & GOVERNANCE WING (top mat: x 32..360, y 49..117)
+    // =========================================================================
+
+    // 1A. Manuscript Side Table, Glowing Brass Banker's Lamp & Red Wax-Seal Tray (x: 120..146, y: 74..98)
+    {
+      const tx = 120;
+      const ty = 78;
+      // Soft lamp light pool on mat
+      g.save();
+      g.fillStyle = '#FDE047';
+      g.globalAlpha = 0.12 + 0.03 * Math.sin(t * 2.5);
+      g.beginPath();
+      g.ellipse(tx + 19, ty + 3, 12, 8, 0, 0, Math.PI * 2);
+      g.fill();
+      g.restore();
+
+      // Side table body & shadow
+      this.px(g, tx + 1, ty + 16, 24, 2, shadow);
+      this.px(g, tx + 2, ty + 12, 2, 5, woodDark);
+      this.px(g, tx + 22, ty + 12, 2, 5, woodDark);
+      this.px(g, tx, ty + 6, 26, 7, woodMid);
+      this.px(g, tx, ty + 6, 26, 2, woodTop);
+      this.px(g, tx + 2, ty + 9, 22, 1, woodDark);
+
+      // Stack of peer-reviewed manuscripts + crimson bookmark ribbon
+      this.px(g, tx + 2, ty + 1, 9, 6, '#E2E8F0');
+      this.px(g, tx + 2, ty + 1, 9, 1, '#FFFFFF');
+      this.px(g, tx + 3, ty + 3, 7, 1, '#94A3B8');
+      this.px(g, tx + 3, ty + 5, 6, 1, '#94A3B8');
+      this.px(g, tx + 9, ty + 2, 1, 6, '#F43F5E'); // ribbon bookmark
+
+      // Tiny crimson "Accepted" stamp & ink pad
+      this.px(g, tx + 12, ty + 4, 4, 3, '#BE123C');
+      this.px(g, tx + 13, ty + 2, 2, 2, '#92400E');
+
+      // Classic green-and-brass banker's desk lamp
+      this.px(g, tx + 18, ty + 5, 5, 2, '#D97706');
+      this.px(g, tx + 20, ty + 1, 1, 4, '#FBBF24');
+      this.px(g, tx + 17, ty - 2, 7, 3, '#10B981');
+      this.px(g, tx + 18, ty - 2, 5, 1, '#34D399');
+      this.px(g, tx + 18, ty + 1, 5, 1, '#FEF08A');
+    }
+
+    // 1B. Ethics/GDPR Archive Filing Cabinet & Gold Citation Trophy (x: 245..267, y: 69..97)
+    {
+      const cx = 246;
+      const cy = 76;
+      this.px(g, cx + 1, cy + 19, 20, 2, shadow);
+      // Two-drawer slate archive cabinet
+      this.px(g, cx, cy, 20, 19, lightMode ? '#475569' : '#334155');
+      this.px(g, cx, cy, 20, 2, '#64748B');
+      this.px(g, cx + 2, cy + 3, 16, 6, '#1E293B');
+      this.px(g, cx + 7, cy + 5, 6, 2, '#CBD5E1'); // top drawer handle
+      this.px(g, cx + 15, cy + 4, 2, 2, '#10B981'); // green GDPR lock light
+      this.px(g, cx + 2, cy + 11, 16, 6, '#1E293B');
+      this.px(g, cx + 7, cy + 13, 6, 2, '#CBD5E1'); // bottom drawer handle
+      // Colour-coded folder tabs peeking from top drawer edge
+      this.px(g, cx + 3, cy + 2, 3, 1, '#38BDF8');
+      this.px(g, cx + 7, cy + 2, 3, 1, '#FBBF24');
+      this.px(g, cx + 11, cy + 2, 3, 1, '#F43F5E');
+
+      // Gold Citation Trophy perched on top of cabinet (team reward!)
+      this.px(g, cx + 6, cy - 2, 8, 2, '#78350F'); // plinth
+      this.px(g, cx + 9, cy - 4, 2, 2, '#D97706'); // stem
+      this.px(g, cx + 7, cy - 8, 6, 4, '#FBBF24'); // cup
+      this.px(g, cx + 6, cy - 7, 1, 2, '#F59E0B'); // left handle
+      this.px(g, cx + 13, cy - 7, 1, 2, '#F59E0B'); // right handle
+      if (Math.floor(t * 2.4) % 3 === 0) {
+        this.px(g, cx + 8, cy - 7, 1, 1, '#FEF9C3'); // gentle gold glint
+      }
+    }
+
+    // =========================================================================
+    // 2. COMMUNITY & PPIE WING (right mat: x 388..490, y 49..293)
+    // =========================================================================
+
+    // 2A-left. Community Tea & Biscuit Round Table (x: 395..416, y: 122..139)
+    {
+      const rx = 396;
+      const ry = 124;
+      this.px(g, rx + 2, ry + 13, 16, 2, shadow);
+      this.px(g, rx + 8, ry + 10, 4, 4, woodDark);
+      // Warm round table top
+      this.px(g, rx + 2, ry + 2, 16, 9, woodMid);
+      this.px(g, rx + 4, ry + 1, 12, 11, woodTop);
+      this.px(g, rx + 5, ry + 2, 10, 8, '#B47249');
+      // Teal teapot + two mugs + custard-cream biscuit plate
+      this.px(g, rx + 5, ry + 3, 5, 4, '#14B8A6');
+      this.px(g, rx + 6, ry + 2, 3, 1, '#2DD4BF');
+      this.px(g, rx + 10, ry + 4, 1, 2, '#0F766E'); // spout
+      // Steaming mug & biscuit plate
+      this.px(g, rx + 12, ry + 3, 3, 3, '#F8FAFC');
+      this.px(g, rx + 13, ry + 4, 1, 1, '#92400E');
+      const teaSteam = Math.floor(t * 2.5) % 3;
+      this.px(g, rx + 13, ry + 1 - teaSteam, 1, 1, 'rgba(248,250,252,0.65)');
+      // Biscuit plate
+      this.px(g, rx + 7, ry + 7, 6, 3, '#F1F5F9');
+      this.px(g, rx + 8, ry + 8, 2, 1, '#FBBF24');
+      this.px(g, rx + 10, ry + 8, 2, 1, '#D97706');
+    }
+
+    // 2A-right. Thematic Sticky-Note Pinboard Easel (x: 466..484, y: 118..140)
+    {
+      const px0 = 467;
+      const py0 = 119;
+      this.px(g, px0 + 1, py0 + 19, 15, 2, shadow);
+      // Easel legs
+      this.px(g, px0 + 2, py0 + 14, 2, 6, woodDark);
+      this.px(g, px0 + 13, py0 + 14, 2, 6, woodDark);
+      // Corkboard frame & backing
+      this.px(g, px0, py0, 17, 15, woodMid);
+      this.px(g, px0 + 2, py0 + 2, 13, 11, '#D6A46E');
+      // Colourful reflexive thematic coding sticky notes
+      this.px(g, px0 + 3, py0 + 3, 3, 3, '#F472B6');
+      this.px(g, px0 + 7, py0 + 3, 3, 3, '#FDE047');
+      this.px(g, px0 + 11, py0 + 4, 3, 3, '#5EEAD4');
+      this.px(g, px0 + 4, py0 + 8, 3, 3, '#C4B5FD');
+      this.px(g, px0 + 8, py0 + 7, 3, 3, '#FDBA74');
+      this.px(g, px0 + 11, py0 + 9, 3, 3, '#F9A8D4');
+    }
+
+    // 2B-left. Co-Production Floor Pouffe & Mini Fern (x: 396..415, y: 199..216)
+    {
+      const cx = 397;
+      const cy = 202;
+      // Soft rose-plum welcome cushion pouffe
+      this.px(g, cx + 1, cy + 11, 13, 2, shadow);
+      this.px(g, cx + 1, cy + 3, 13, 8, '#BE185D');
+      this.px(g, cx + 2, cy + 2, 11, 8, '#EC4899');
+      this.px(g, cx + 3, cy + 3, 9, 4, '#F472B6');
+      this.px(g, cx + 6, cy + 5, 3, 2, '#FBCFE8'); // tufted button centre
+      // Tiny potted succulent beside pouffe
+      this.px(g, cx + 14, cy + 7, 4, 4, '#B45309');
+      this.px(g, cx + 14, cy + 4, 4, 3, '#16A34A');
+      this.px(g, cx + 15, cy + 3, 2, 2, '#4ADE80');
+    }
+
+    // 2B-right. Triangulation Joint-Display Stand (x: 466..484, y: 198..219)
+    {
+      const tx = 467;
+      const ty = 198;
+      this.px(g, tx + 1, ty + 19, 15, 2, shadow);
+      this.px(g, tx + 2, ty + 14, 2, 6, '#475569');
+      this.px(g, tx + 13, ty + 14, 2, 6, '#475569');
+      this.px(g, tx, ty, 17, 15, '#334155');
+      this.px(g, tx + 1, ty + 1, 15, 13, '#0F172A');
+      // Quant pillar (teal) + Qual pillar (pink) -> Meta-inference pillar (gold)
+      this.px(g, tx + 2, ty + 3, 3, 9, '#14B8A6');
+      this.px(g, tx + 12, ty + 3, 3, 9, '#EC4899');
+      this.px(g, tx + 7, ty + 2, 3, 11, '#FBBF24');
+      // Converging horizontal arrows
+      this.px(g, tx + 5, ty + 7, 2, 1, '#94A3B8');
+      this.px(g, tx + 10, ty + 7, 2, 1, '#94A3B8');
+    }
+
+    // =========================================================================
+    // 3. EMPIRICAL & POLICY WING (bottom mat: x 32..360, y 208..293)
+    // =========================================================================
+
+    // 3A. Postcode Inequalities Heatmap & DiD Chart Stand (x: 122..145, y: 233..261)
+    {
+      const mx = 122;
+      const my = 234;
+      this.px(g, mx + 2, my + 24, 20, 2, shadow);
+      // Tripod stand legs
+      this.px(g, mx + 4, my + 18, 2, 7, '#475569');
+      this.px(g, mx + 18, my + 18, 2, 7, '#475569');
+      this.px(g, mx + 11, my + 18, 2, 6, '#334155');
+      // Display board
+      this.px(g, mx, my, 24, 19, '#475569');
+      this.px(g, mx + 1, my + 1, 22, 17, '#0F172A');
+      // Left half: mini IMD deprivation choropleth tiles (Birmingham wards)
+      this.px(g, mx + 3, my + 3, 3, 3, '#14B8A6');
+      this.px(g, mx + 6, my + 3, 3, 3, '#0D9488');
+      this.px(g, mx + 3, my + 6, 3, 3, '#FBBF24');
+      this.px(g, mx + 6, my + 6, 3, 3, '#F43F5E');
+      this.px(g, mx + 3, my + 9, 3, 3, '#38BDF8');
+      this.px(g, mx + 6, my + 9, 3, 3, '#FB923C');
+      this.px(g, mx + 4, my + 13, 5, 2, '#10B981');
+      // Right half: mini Difference-in-Differences event-study trend lines
+      this.px(g, mx + 16, my + 3, 1, 13, 'rgba(248,250,252,0.35)'); // intervention line
+      this.px(g, mx + 11, my + 10, 5, 1, '#94A3B8');
+      this.px(g, mx + 16, my + 10, 5, 1, '#94A3B8'); // control counterfactual
+      this.px(g, mx + 11, my + 12, 5, 1, '#14B8A6');
+      this.px(g, mx + 16, my + 9, 2, 1, '#14B8A6');
+      this.px(g, mx + 18, my + 6, 3, 1, '#34D399'); // post-policy impact
+    }
+
+    // 3B. Compute Server Rack (Blinking LEDs) & Espresso Brewer (x: 245..271, y: 231..261)
+    {
+      const sx = 246;
+      const sy = 232;
+      this.px(g, sx + 1, sy + 26, 24, 2, shadow);
+      // Compact HPC / MICE / Stata-Python compute tower
+      this.px(g, sx, sy, 14, 26, '#1E293B');
+      this.px(g, sx, sy, 14, 2, '#475569');
+      this.px(g, sx + 1, sy + 3, 12, 21, '#0F172A');
+      // 4 blade bays with animated status LEDs
+      for (let bay = 0; bay < 4; bay++) {
+        const by = sy + 4 + bay * 5;
+        this.px(g, sx + 2, by, 10, 4, '#1E293B');
+        this.px(g, sx + 3, by + 1, 5, 1, '#334155');
+        const blink = Math.floor(t * 4 + bay * 1.7) % 3;
+        this.px(g, sx + 9, by + 1, 1, 1, blink === 0 ? '#34D399' : '#065F46');
+        this.px(g, sx + 11, by + 1, 1, 1, blink === 1 ? '#38BDF8' : '#FBBF24');
+      }
+      // Small espresso side-stand right beside compute rack
+      this.px(g, sx + 16, sy + 12, 9, 14, woodMid);
+      this.px(g, sx + 16, sy + 12, 9, 2, woodTop);
+      this.px(g, sx + 17, sy + 6, 7, 6, '#334155'); // espresso machine
+      this.px(g, sx + 18, sy + 7, 5, 2, '#64748B');
+      this.px(g, sx + 19, sy + 10, 3, 2, '#F8FAFC'); // espresso cup
+      this.px(g, sx + 22, sy + 7, 1, 1, '#F43F5E'); // power LED
+      const coffeeSteam = Math.floor(t * 3) % 3;
+      this.px(g, sx + 20, sy + 4 - coffeeSteam, 1, 1, 'rgba(248,250,252,0.55)');
+    }
+
+    // =========================================================================
+    // 4. VISUALISATION HUB (left flank mat: x 12..120, y 127..201)
+    // =========================================================================
+
+    // 4A. Artist Easel with Okabe-Ito Forest Plot & Swatch Trolley (x: 16..42, y: 147..182)
+    {
+      const ex = 17;
+      const ey = 148;
+      this.px(g, ex + 2, ey + 27, 18, 2, shadow);
+      // Easel wood A-frame legs
+      this.px(g, ex + 4, ey + 18, 2, 9, woodMid);
+      this.px(g, ex + 15, ey + 18, 2, 9, woodMid);
+      this.px(g, ex + 9, ey - 1, 3, 3, woodDark);
+      // Crisp white figure canvas mounted on easel
+      this.px(g, ex + 1, ey + 2, 19, 16, '#E2E8F0');
+      this.px(g, ex + 2, ey + 3, 17, 14, '#FFFFFF');
+      // Mini Okabe-Ito colourblind-safe forest plot on canvas
+      this.px(g, ex + 10, ey + 4, 1, 11, '#94A3B8'); // null line
+      this.px(g, ex + 5, ey + 6, 6, 1, '#0072B2');
+      this.px(g, ex + 7, ey + 5, 2, 3, '#0072B2');
+      this.px(g, ex + 8, ey + 9, 7, 1, '#E69F00');
+      this.px(g, ex + 11, ey + 8, 2, 3, '#E69F00');
+      this.px(g, ex + 4, ey + 12, 6, 1, '#009E73');
+      this.px(g, ex + 6, ey + 11, 2, 3, '#009E73');
+      // Tiny Okabe-Ito paint-swatch tray tucked below easel
+      this.px(g, ex + 2, ey + 19, 17, 4, '#334155');
+      this.px(g, ex + 4, ey + 20, 2, 2, '#56B4E9');
+      this.px(g, ex + 7, ey + 20, 2, 2, '#E69F00');
+      this.px(g, ex + 10, ey + 20, 2, 2, '#009E73');
+      this.px(g, ex + 13, ey + 20, 2, 2, '#CC79A7');
+      this.px(g, ex + 16, ey + 20, 2, 2, '#D55E00');
+    }
+
+    // 4B. Rolled Conference Poster Tube Stand (x: 102..114, y: 152..177)
+    {
+      const px0 = 103;
+      const py0 = 158;
+      this.px(g, px0, py0 + 16, 11, 2, shadow);
+      // Cylinder umbrella/poster basket
+      this.px(g, px0 + 1, py0 + 4, 9, 12, '#475569');
+      this.px(g, px0 + 1, py0 + 4, 9, 2, '#64748B');
+      this.px(g, px0 + 2, py0 + 14, 7, 2, '#334155');
+      // Three rolled colourful conference posters poking out
+      this.px(g, px0 + 2, py0 - 3, 2, 8, '#38BDF8');
+      this.px(g, px0 + 2, py0 - 3, 2, 1, '#E0F2FE');
+      this.px(g, px0 + 5, py0 - 5, 2, 10, '#FB923C');
+      this.px(g, px0 + 5, py0 - 5, 2, 1, '#FFEDD5');
+      this.px(g, px0 + 8, py0 - 2, 2, 7, '#F472B6');
+      this.px(g, px0 + 8, py0 - 2, 2, 1, '#FCE7F3');
+    }
+
+    // =========================================================================
+    // 5. CENTRAL PI RUG REWARD ACCENTS (cat cushion + thank-you cake stand)
+    // =========================================================================
+
+    // Cozy knitted teal cat bed right under waypoint 8 (214, 184) so the ginger cat sits on it!
+    {
+      const bx = 207;
+      const by = 180;
+      this.px(g, bx + 1, by + 1, 13, 7, '#0F766E');
+      this.px(g, bx, by + 2, 15, 5, '#0F766E');
+      this.px(g, bx + 2, by + 2, 11, 5, '#14B8A6');
+      this.px(g, bx + 3, by + 3, 9, 3, '#FEF3C7'); // soft cream inner cushion
+    }
+
+    // Thank-you celebration cake stand on top-right corner of the PI rug (x: 289..303, y: 128..141)
+    {
+      const kx = 291;
+      const ky = 129;
+      this.px(g, kx + 1, ky + 10, 10, 2, shadow);
+      // Small wooden stand
+      this.px(g, kx + 1, ky + 7, 10, 3, '#CBD5E1');
+      this.px(g, kx + 4, ky + 9, 4, 2, '#94A3B8');
+      // Sponge cake with cream icing & strawberry on top
+      this.px(g, kx + 2, ky + 3, 8, 4, '#FDE68A');
+      this.px(g, kx + 2, ky + 3, 8, 2, '#FFFBEB');
+      this.px(g, kx + 3, ky + 5, 6, 1, '#FB7185'); // jam layer
+      this.px(g, kx + 5, ky + 1, 2, 2, '#F43F5E'); // strawberry
+      this.px(g, kx + 6, ky + 1, 1, 1, '#4ADE80'); // leaf
+    }
+  }
+
+  // ===========================================================================
+  // FLOOR 2: CREATIVE COMMS STUDIO (Polished concrete floor, brick wall, cameras, lights)
+  // ===========================================================================
+
+  private drawCommsStudioRoom(g: CanvasRenderingContext2D, t: number, state: RenderState): void {
+    const lightMode = state.lightMode;
+
+    // 1. Exposed Digbeth / Jewellery Quarter red-brick back wall (y: 0..44)
+    this.px(g, 0, 0, VIRTUAL_W, 44, lightMode ? '#7C352B' : '#5E241C');
+    this.px(g, 0, 0, VIRTUAL_W, 5, '#18181B'); // dark steel ceiling I-beam
+    const brickTones = lightMode
+      ? ['#8B3E33', '#7A3329', '#99473A', '#6E2B22']
+      : ['#6E2B22', '#5C231B', '#7A3127', '#521E17'];
+    const mortar = lightMode ? '#4A1F19' : '#321410';
+    for (let row = 0, by = 6; by < 41; row++, by += 6) {
+      const off = (row % 2) * 8;
+      for (let col = -1; col <= Math.ceil(VIRTUAL_W / 16) + 1; col++) {
+        const bx = col * 16 + off;
+        const tone = brickTones[Math.abs(row * 7 + col * 3) % brickTones.length];
+        this.px(g, bx, by, 15, 5, tone);
+        this.px(g, bx + 15, by, 1, 5, mortar);
+      }
+      this.px(g, 0, by + 5, VIRTUAL_W, 1, mortar);
+    }
+    // Matte charcoal steel skirting & industrial trim
+    this.px(g, 0, 41, VIRTUAL_W, 3, '#27272A');
+    this.px(g, 0, 44, VIRTUAL_W, 2, '#09090B');
+
+    // 2. Sleek polished micro-cement charcoal concrete studio floor (NO wooden planks!)
+    const slabs = lightMode
+      ? ['#3A4150', '#3E4656', '#353C4A', '#424A5B']
+      : ['#222731', '#262C37', '#1F242E', '#2A303C'];
+    const grout = lightMode ? '#2D3340' : '#161A22';
+    const sheen = lightMode ? 'rgba(255,255,255,0.06)' : 'rgba(226,232,240,0.045)';
+    const tileW = 64;
+    const tileH = 45;
+    for (let r = 0, y = 46; y < VIRTUAL_H; r++, y += tileH) {
+      const xOff = (r % 2) * 32;
+      for (let c = -1; c <= Math.ceil(VIRTUAL_W / tileW) + 1; c++) {
+        const sx = c * tileW + xOff;
+        const col = slabs[Math.abs(r * 3 + c * 5) % slabs.length];
+        this.px(g, sx, y, tileW, tileH, col);
+        this.px(g, sx + 8, y + 10, 26, 2, sheen);
+        this.px(g, sx + 22, y + 28, 18, 1, sheen);
+        this.px(g, sx, y, 1, tileH, grout);
+      }
+      this.px(g, 0, y + tileH - 1, VIRTUAL_W, 1, grout);
+    }
+
+    // Outer frame
+    this.px(g, 0, 0, VIRTUAL_W, 2, '#09090B');
+    this.px(g, 0, VIRTUAL_H - 2, VIRTUAL_W, 2, '#09090B');
+    this.px(g, 0, 0, 2, VIRTUAL_H, '#09090B');
+    this.px(g, VIRTUAL_W - 2, 0, 2, VIRTUAL_H, '#09090B');
+
+    // 3. Acoustic Soundproofing Foam Panels (far-left brick wall: x 8..46, y 8..38)
+    for (let ay = 9; ay <= 30; ay += 7) {
+      for (let ax = 10; ax <= 38; ax += 9) {
+        this.px(g, ax, ay, 8, 6, '#18181B');
+        this.px(g, ax + 1, ay + 1, 6, 1, '#27272A');
+        this.px(g, ax + 1, ay + 3, 6, 1, '#27272A');
+        this.px(g, ax + 1, ay + 5, 6, 1, '#3F3F46');
+      }
+    }
+
+    // 4. Industrial Crittall Loft Window (x: 56..150, y: 8..36)
+    const wx = 56;
+    const wy = 8;
+    const ww = 94;
+    const wh = 28;
+    this.px(g, wx - 2, wy - 2, ww + 4, wh + 4, '#09090B');
+    this.px(g, wx, wy, ww, 10, '#0C4A6E');
+    this.px(g, wx, wy + 10, ww, 10, '#0284C7');
+    this.px(g, wx, wy + 20, ww, 8, '#38BDF8');
+    const cl = ((t * 2.4) % (ww + 14)) - 10;
+    g.save();
+    g.beginPath();
+    g.rect(wx, wy, ww, wh);
+    g.clip();
+    this.px(g, wx + cl, wy + 4, 12, 3, 'rgba(248,250,252,0.72)');
+    this.px(g, wx + 10, wy + 17, 16, 11, '#0F172A');
+    this.px(g, wx + 34, wy + 13, 12, 15, '#0F172A');
+    this.px(g, wx + 54, wy + 18, 22, 10, '#0F172A');
+    this.px(g, wx + 80, wy + 15, 12, 13, '#0F172A');
+    this.px(g, wx + 38, wy + 17, 2, 2, '#FBBF24');
+    this.px(g, wx + 60, wy + 21, 2, 2, '#38BDF8');
+    g.restore();
+    this.px(g, wx + 31, wy, 2, wh, '#09090B');
+    this.px(g, wx + 62, wy, 2, wh, '#09090B');
+    this.px(g, wx, wy + 14, ww, 2, '#09090B');
+
+    // 5. Studio Marquee Sign + Live "ON AIR" Light (x: 164..282, y: 8..36)
+    const anyF2Working = Array.from(state.agents.values()).some(
+      (a) => (a.floor || 1) === 2 && a.status === 'working',
+    );
+    const sx0 = 164;
+    const sy0 = 8;
+    const sw0 = 118;
+    const sh0 = 28;
+    this.px(g, sx0 - 2, sy0 - 2, sw0 + 4, sh0 + 4, '#27272A');
+    this.px(g, sx0, sy0, sw0, sh0, '#09090B');
+    this.px(g, sx0 + 2, sy0 + 2, sw0 - 4, sh0 - 4, '#18181B');
+    const onAirPulse = anyF2Working ? 0.8 + 0.2 * Math.sin(t * 7) : 0.28;
+    g.save();
+    g.fillStyle = anyF2Working ? '#F43F5E' : '#F97316';
+    g.globalAlpha = onAirPulse * 0.45;
+    g.beginPath();
+    g.ellipse(sx0 + 16, sy0 + 14, 14, 9, 0, 0, Math.PI * 2);
+    g.fill();
+    g.restore();
+    this.px(g, sx0 + 7, sy0 + 10, 18, 8, anyF2Working ? '#E11D48' : '#7C2D12');
+    this.px(g, sx0 + 9, sy0 + 12, 3, 4, anyF2Working ? '#FFE4E6' : '#FDBA74');
+    this.px(g, sx0 + 14, sy0 + 13, 8, 2, anyF2Working ? '#FFF1F2' : '#FB923C');
+
+    // 6. Clickable Brand Swatch Moodboard Wall (x: 294..356, y: 8..39)
+    const bw = BRAND_WALL_BOX;
+    if (state.brandWallHovered) {
+      this.px(g, bw.x - 2, bw.y - 1, bw.w + 4, bw.h + 2, '#F97316');
+    }
+    this.px(g, bw.x, bw.y, bw.w, bw.h, '#18181B');
+    this.px(g, bw.x + 2, bw.y + 2, bw.w - 4, bw.h - 4, '#27272A');
+    const brands = state.brands && state.brands.length > 0 ? state.brands : [];
+    const swatches: string[] = [];
+    for (const b of brands.slice(0, 3)) {
+      swatches.push(b.primary || '#0F3D5E', b.secondary || '#14B8A6', b.accent || '#F59E0B');
+    }
+    while (swatches.length < 9) {
+      swatches.push(['#0F3D5E', '#14B8A6', '#F59E0B', '#E879F9', '#38BDF8', '#22C55E'][swatches.length % 6]);
+    }
+    for (let i = 0; i < 9; i++) {
+      const colIdx = i % 3;
+      const rowIdx = Math.floor(i / 3);
+      this.px(g, bw.x + 5 + colIdx * 18, bw.y + 4 + rowIdx * 8, 14, 6, swatches[i]);
+      this.px(g, bw.x + 5 + colIdx * 18, bw.y + 9 + rowIdx * 8, 14, 1, 'rgba(255,255,255,0.25)');
+    }
+
+    // 7. Clickable Style & Language Guide Shelf ("Words Matter", x: 368..422, y: 8..39)
+    const sh = STYLE_SHELF_BOX;
+    if (state.styleShelfHovered) {
+      this.px(g, sh.x - 2, sh.y - 1, sh.w + 4, sh.h + 2, '#22C55E');
+    }
+    this.px(g, sh.x, sh.y, sh.w, sh.h, '#18181B');
+    this.px(g, sh.x + 2, sh.y + 2, sh.w - 4, 11, '#0F172A');
+    this.px(g, sh.x + 2, sh.y + 15, sh.w - 4, 11, '#0F172A');
+    const guideColors = ['#22C55E', '#14B8A6', '#38BDF8', '#F59E0B', '#EC4899', '#A78BFA', '#FB923C', '#E2E8F0'];
+    for (let i = 0; i < 16; i++) {
+      const row = Math.floor(i / 8);
+      const col = i % 8;
+      this.px(g, sh.x + 4 + col * 6, sh.y + 4 + row * 13, 4, 8, guideColors[(i * 3) % guideColors.length]);
+    }
+
+    // 8. Studio Speaker Monitor mounted top-right corner
+    this.px(g, 438, 12, 18, 22, '#18181B');
+    this.px(g, 440, 14, 14, 18, '#27272A');
+    this.px(g, 444, 16, 6, 5, '#52525B');
+    this.px(g, 443, 23, 8, 7, '#09090B');
+    this.px(g, 445, 25, 4, 3, '#F97316');
+  }
+
+  private drawCommsStudioMats(g: CanvasRenderingContext2D, lightMode: boolean): void {
+    const drawStudioZone = (
+      x: number,
+      y: number,
+      w: number,
+      h: number,
+      fill: string,
+      border: string,
+      strip: string,
+    ) => {
+      this.px(g, x + 1, y + h, w, 2, 'rgba(0,0,0,0.28)');
+      this.px(g, x, y, w, h, fill);
+      this.px(g, x + 2, y + 2, w - 4, 11, strip);
+      this.px(g, x + 2, y + 2, w - 4, 1, border);
+      this.px(g, x + 2, y + h - 3, w - 4, 1, border);
+      this.px(g, x + 2, y + 2, 1, h - 4, border);
+      this.px(g, x + w - 3, y + 2, 1, h - 4, border);
+    };
+
+    const a = lightMode ? 0.48 : 0.58;
+    drawStudioZone(20, 52, 210, 74, `rgba(14, 38, 56, ${a})`, 'rgba(56, 189, 248, 0.38)', 'rgba(56, 189, 248, 0.22)');
+    drawStudioZone(278, 52, 158, 74, `rgba(14, 46, 36, ${a})`, 'rgba(34, 197, 94, 0.38)', 'rgba(34, 197, 94, 0.22)');
+    drawStudioZone(20, 194, 472, 102, `rgba(34, 18, 48, ${a})`, 'rgba(232, 121, 249, 0.36)', 'rgba(232, 121, 249, 0.2)');
+
+    // Central Comms Manager Studio Rug (modern burnt-orange/slate geometric rug)
+    const rx = 204;
+    const ry = 130;
+    const rw = 104;
+    const rh = 62;
+    this.px(g, rx + 1, ry + rh, rw, 2, 'rgba(0,0,0,0.3)');
+    this.px(g, rx, ry, rw, rh, '#27272A');
+    this.px(g, rx + 3, ry + 3, rw - 6, rh - 6, '#3B231A');
+    this.px(g, rx + 6, ry + 6, rw - 12, 1, 'rgba(249, 115, 22, 0.65)');
+    this.px(g, rx + 6, ry + rh - 7, rw - 12, 1, 'rgba(249, 115, 22, 0.65)');
+    this.px(g, rx + 6, ry + 6, 1, rh - 12, 'rgba(249, 115, 22, 0.65)');
+    this.px(g, rx + rw - 7, ry + 6, 1, rh - 12, 'rgba(249, 115, 22, 0.65)');
+  }
+
+  private drawFloor2Circuits(g: CanvasRenderingContext2D, state: RenderState, t: number): void {
+    const hub = STATIONS['comms-manager'];
+    const activeLinks = new Set<string>();
+    for (const p of state.packets) {
+      activeLinks.add(`${p.fromId}->${p.toId}`);
+      activeLinks.add(`${p.toId}->${p.fromId}`);
+    }
+    const f2Peers: [string, string][] = [
+      ['comms-manager', 'web-newsletter-designer'],
+      ['comms-manager', 'fact-language-checker'],
+      ['comms-manager', 'video-reels-producer'],
+      ['web-newsletter-designer', 'fact-language-checker'],
+      ['video-reels-producer', 'fact-language-checker'],
+    ];
+    for (const [aId, bId] of f2Peers) {
+      const a = STATIONS[aId];
+      const b = STATIONS[bId];
+      if (!a || !b) continue;
+      const isActive = activeLinks.has(`${aId}->${bId}`);
+      g.save();
+      g.strokeStyle = isActive ? '#F97316' : 'rgba(249, 115, 22, 0.2)';
+      g.lineWidth = isActive ? 2 : 1;
+      g.setLineDash(isActive ? [] : [4, 4]);
+      if (isActive) g.lineDashOffset = -t * 14;
+      g.beginPath();
+      g.moveTo(a.x, a.y + 4);
+      g.lineTo(b.x, b.y + 4);
+      g.stroke();
+      g.restore();
+    }
+    g.save();
+    g.strokeStyle = 'rgba(251, 191, 36, 0.32)';
+    g.lineWidth = 1;
+    g.setLineDash([3, 3]);
+    g.beginPath();
+    g.moveTo(STAIRS_F2_ANCHOR.x, STAIRS_F2_ANCHOR.y);
+    g.lineTo(hub.x, hub.y);
+    g.stroke();
+    g.restore();
+  }
+
+  private drawCommsStudioDecorations(
+    g: CanvasRenderingContext2D,
+    t: number,
+    state: RenderState,
+  ): void {
+    const shadow = 'rgba(0, 0, 0, 0.34)';
+
+    // 1. Clickable Industrial Steel Staircase DOWN to Floor 1 (x: 446..498, y: 52..96)
+    {
+      const st = STAIRS_F2_BOX;
+      if (state.stairsHovered) {
+        this.px(g, st.x - 2, st.y - 2, st.w + 4, st.h + 4, '#14B8A6');
+      }
+      this.px(g, st.x, st.y, st.w, st.h, '#09090B');
+      this.px(g, st.x + 2, st.y + 2, st.w - 4, st.h - 4, '#18181B');
+      for (let i = 0; i < 6; i++) {
+        const ty = st.y + 6 + i * 6;
+        this.px(g, st.x + 5, ty, st.w - 10, 3, i % 2 === 0 ? '#52525B' : '#3F3F46');
+        this.px(g, st.x + 5, ty, st.w - 10, 1, '#A1A1AA');
+      }
+      this.px(g, st.x + 2, st.y + 3, 2, st.h - 6, '#14B8A6');
+      this.px(g, st.x + st.w - 4, st.y + 3, 2, st.h - 6, '#14B8A6');
+    }
+
+    // 2. Gaffer Tape Camera Blocking X-Marks & Matte Cable Protectors on Concrete Floor
+    const gafferX = (gx: number, gy: number) => {
+      this.px(g, gx - 3, gy, 7, 1, '#FACC15');
+      this.px(g, gx, gy - 3, 1, 7, '#FACC15');
+    };
+    gafferX(318, 252);
+    gafferX(398, 266);
+    this.px(g, 62, 276, 108, 4, '#18181B');
+    for (let cx = 68; cx < 166; cx += 14) {
+      this.px(g, cx, 277, 4, 2, '#EAB308');
+    }
+
+    // 3. Softbox Key Light on Boom Stand casting warm beam (x: 28..56, y: 142..186)
+    {
+      const lx = 32;
+      const ly = 148;
+      g.save();
+      g.fillStyle = '#FEF08A';
+      g.globalAlpha = 0.08 + 0.02 * Math.sin(t * 2.1);
+      g.beginPath();
+      g.moveTo(lx + 18, ly + 8);
+      g.lineTo(lx + 86, ly + 56);
+      g.lineTo(lx + 42, ly + 78);
+      g.lineTo(lx + 10, ly + 18);
+      g.closePath();
+      g.fill();
+      g.restore();
+      this.px(g, lx + 8, ly + 16, 2, 18, '#18181B');
+      this.px(g, lx + 3, ly + 32, 12, 2, '#27272A');
+      this.px(g, lx + 1, ly + 34, 4, 2, '#09090B');
+      this.px(g, lx + 13, ly + 34, 4, 2, '#09090B');
+      this.px(g, lx + 2, ly + 2, 16, 14, '#18181B');
+      this.px(g, lx + 5, ly + 4, 12, 10, '#FFFBEB');
+      this.px(g, lx + 7, ly + 6, 8, 6, '#FEF9C3');
+    }
+
+    // 4. Cinema Camera on Matte-Black Tripod with Blinking REC Tally Light (x: 42..78, y: 214..262)
+    {
+      const cx = 48;
+      const cy = 222;
+      this.px(g, cx + 2, cy + 34, 24, 3, shadow);
+      this.px(g, cx + 12, cy + 16, 2, 18, '#27272A');
+      this.px(g, cx + 8, cy + 18, 2, 17, '#18181B');
+      this.px(g, cx + 16, cy + 18, 2, 17, '#18181B');
+      this.px(g, cx + 5, cy + 33, 3, 2, '#09090B');
+      this.px(g, cx + 18, cy + 33, 3, 2, '#09090B');
+      this.px(g, cx + 5, cy + 5, 16, 11, '#18181B');
+      this.px(g, cx + 7, cy + 2, 10, 3, '#3F3F46');
+      this.px(g, cx + 7, cy + 7, 6, 6, '#0F172A');
+      this.px(g, cx + 8, cy + 8, 4, 4, '#38BDF8');
+      this.px(g, cx + 21, cy + 6, 5, 9, '#09090B');
+      this.px(g, cx + 25, cy + 5, 3, 11, '#27272A');
+      this.px(g, cx + 26, cy + 8, 1, 5, '#7DD3FC');
+      const recOn = Math.floor(t * 2.5) % 2 === 0;
+      this.px(g, cx + 18, cy + 6, 2, 2, recOn ? '#F43F5E' : '#881337');
+    }
+
+    // 5. Glowing Studio Ring Light on Stand (x: 92..118, y: 204..258)
+    {
+      const rx = 98;
+      const ry = 208;
+      g.save();
+      g.fillStyle = '#E0F2FE';
+      g.globalAlpha = 0.14 + 0.04 * Math.sin(t * 3.2);
+      g.beginPath();
+      g.ellipse(rx + 8, ry + 8, 18, 16, 0, 0, Math.PI * 2);
+      g.fill();
+      g.restore();
+      this.px(g, rx + 7, ry + 16, 2, 28, '#27272A');
+      this.px(g, rx + 2, ry + 43, 12, 2, '#18181B');
+      this.px(g, rx + 2, ry, 12, 2, '#F8FAFC');
+      this.px(g, rx + 2, ry + 14, 12, 2, '#F8FAFC');
+      this.px(g, rx, ry + 2, 2, 12, '#F8FAFC');
+      this.px(g, rx + 14, ry + 2, 2, 12, '#F8FAFC');
+      this.px(g, rx + 1, ry + 1, 2, 2, '#BAE6FD');
+      this.px(g, rx + 13, ry + 1, 2, 2, '#BAE6FD');
+      this.px(g, rx + 1, ry + 13, 2, 2, '#BAE6FD');
+      this.px(g, rx + 13, ry + 13, 2, 2, '#BAE6FD');
+      this.px(g, rx + 6, ry + 5, 4, 6, '#0F172A');
+      this.px(g, rx + 7, ry + 6, 2, 4, '#38BDF8');
+    }
+
+    // 6. Seamless Backdrop / Green-Screen Cyclorama Rig + Director's Stool + Clapperboard
+    {
+      const bx = 354;
+      const by = 212;
+      this.px(g, bx, by, 3, 52, '#18181B');
+      this.px(g, bx + 98, by, 3, 52, '#18181B');
+      this.px(g, bx - 2, by + 50, 7, 2, '#27272A');
+      this.px(g, bx + 96, by + 50, 7, 2, '#27272A');
+      this.px(g, bx, by, 101, 3, '#3F3F46');
+      this.px(g, bx + 4, by + 3, 93, 38, '#0D9488');
+      this.px(g, bx + 6, by + 5, 89, 26, '#14B8A6');
+      this.px(g, bx + 4, by + 41, 93, 12, '#0F766E');
+      this.px(g, bx + 20, by + 9, 44, 14, 'rgba(240, 253, 250, 0.14)');
+
+      this.px(g, bx + 44, by + 34, 14, 4, '#18181B');
+      this.px(g, bx + 45, by + 33, 12, 2, '#F97316');
+      this.px(g, bx + 46, by + 38, 2, 12, '#27272A');
+      this.px(g, bx + 54, by + 38, 2, 12, '#27272A');
+
+      const kx = 326;
+      const ky = 250;
+      this.px(g, kx + 1, ky + 15, 16, 2, shadow);
+      this.px(g, kx, ky + 4, 16, 11, '#09090B');
+      this.px(g, kx + 2, ky + 7, 12, 1, '#94A3B8');
+      this.px(g, kx + 2, ky + 10, 8, 1, '#94A3B8');
+      this.px(g, kx, ky, 16, 4, '#F8FAFC');
+      this.px(g, kx + 2, ky, 3, 4, '#09090B');
+      this.px(g, kx + 8, ky, 3, 4, '#09090B');
+      this.px(g, kx + 13, ky, 3, 4, '#09090B');
+    }
+
+    // 7. Condenser Podcast / Voiceover Boom Mic & Audio Waveform Cart
+    {
+      const mx = 276;
+      const my = 228;
+      this.px(g, mx + 1, my + 24, 24, 2, shadow);
+      this.px(g, mx, my + 10, 24, 14, '#18181B');
+      this.px(g, mx, my + 10, 24, 2, '#3F3F46');
+      this.px(g, mx + 2, my + 13, 14, 8, '#0F172A');
+      const wave = Math.floor(t * 6) % 4;
+      this.px(g, mx + 4, my + 17 - (wave === 0 ? 2 : 0), 2, 3, '#E879F9');
+      this.px(g, mx + 7, my + 15 + (wave === 1 ? 1 : 0), 2, 5, '#38BDF8');
+      this.px(g, mx + 10, my + 16 - (wave === 2 ? 2 : 0), 2, 4, '#22C55E');
+      this.px(g, mx + 13, my + 17, 2, 2, '#F97316');
+      this.px(g, mx + 18, my + 1, 2, 10, '#52525B');
+      this.px(g, mx + 12, my + 1, 8, 2, '#71717A');
+      this.px(g, mx + 10, my + 2, 4, 6, '#27272A');
+      this.px(g, mx + 11, my + 3, 2, 3, '#A1A1AA');
+      this.px(g, mx + 7, my + 3, 2, 4, '#09090B');
+    }
+
+    // 8. Illuminated Design Light Table & Pantone Swatch Chips
+    {
+      const dx = 30;
+      const dy = 78;
+      this.px(g, dx + 1, dy + 22, 26, 2, shadow);
+      this.px(g, dx, dy + 4, 26, 18, '#27272A');
+      this.px(g, dx + 2, dy + 6, 22, 14, '#E0F2FE');
+      this.px(g, dx + 5, dy + 8, 16, 3, '#0F3D5E');
+      this.px(g, dx + 5, dy + 12, 16, 2, '#94A3B8');
+      this.px(g, dx + 5, dy + 15, 10, 3, '#14B8A6');
+      this.px(g, dx + 3, dy + 1, 4, 3, '#F97316');
+      this.px(g, dx + 8, dy + 1, 4, 3, '#E879F9');
+      this.px(g, dx + 13, dy + 1, 4, 3, '#38BDF8');
+      this.px(g, dx + 18, dy + 1, 4, 3, '#22C55E');
+    }
+
+    // 9. Cosy Coral Studio Beanbag for the Ginger Office Cat at waypoint 8 (214, 184)
+    {
+      const bx = 207;
+      const by = 180;
+      this.px(g, bx + 1, by + 1, 13, 7, '#C2410C');
+      this.px(g, bx, by + 2, 15, 5, '#C2410C');
+      this.px(g, bx + 2, by + 2, 11, 5, '#F97316');
+      this.px(g, bx + 3, by + 3, 9, 3, '#FFEDD5');
+    }
+  }
+
+  /** Clickable retro pixel-art toggle switch mounted on the wall (flips UP for 2-Floor, DOWN for Flat) */
+  private drawWallViewSwitch(
+    g: CanvasRenderingContext2D,
+    box: { x: number; y: number; w: number; h: number },
+    viewMode: LabViewMode,
+    hovered: boolean,
+  ): void {
+    const { x, y, w, h } = box;
+    if (hovered) {
+      this.px(g, x - 2, y - 2, w + 4, h + 4, '#38BDF8');
+    }
+    // Brushed steel switch plate + corner rivets
+    this.px(g, x, y, w, h, '#09090B');
+    this.px(g, x + 1, y + 1, w - 2, h - 2, '#CBD5E1');
+    this.px(g, x + 2, y + 2, w - 4, h - 4, '#94A3B8');
+    this.px(g, x + 2, y + 2, 1, 1, '#334155');
+    this.px(g, x + w - 3, y + 2, 1, 1, '#334155');
+    this.px(g, x + 2, y + h - 3, 1, 1, '#334155');
+    this.px(g, x + w - 3, y + h - 3, 1, 1, '#334155');
+    // Status LED at top of wall plate (teal = 2-Floor, amber = Flat panoramic)
+    this.px(g, x + 7, y + 3, 4, 2, viewMode === 'flat' ? '#F97316' : '#14B8A6');
+    // Recessed switch slot & physical rocker lever
+    this.px(g, x + 5, y + 7, 8, 12, '#1E293B');
+    if (viewMode === 'floors') {
+      // Lever flipped UP
+      this.px(g, x + 6, y + 8, 6, 5, '#F8FAFC');
+      this.px(g, x + 6, y + 12, 6, 2, '#64748B');
+    } else {
+      // Lever flipped DOWN
+      this.px(g, x + 6, y + 12, 6, 5, '#F8FAFC');
+      this.px(g, x + 6, y + 11, 6, 2, '#F97316');
+    }
+  }
+
+  /** Flat panoramic right-side Creative Comms Studio (x: 508..824, non-wood polished concrete!) */
+  private drawFlatCommsWing(g: CanvasRenderingContext2D, t: number, state: RenderState): void {
+    const ox = 514;
+    const w = FLAT_W - ox;
+    const lightMode = state.lightMode;
+    const shadow = 'rgba(0, 0, 0, 0.34)';
+
+    // 1. Exposed red-brick back wall on right half (x: 514..824, y: 0..44)
+    this.px(g, ox, 0, w, 44, lightMode ? '#7C352B' : '#5E241C');
+    this.px(g, ox, 0, w, 5, '#18181B');
+    const brickTones = lightMode
+      ? ['#8B3E33', '#7A3329', '#99473A', '#6E2B22']
+      : ['#6E2B22', '#5C231B', '#7A3127', '#521E17'];
+    const mortar = lightMode ? '#4A1F19' : '#321410';
+    for (let row = 0, by = 6; by < 41; row++, by += 6) {
+      const off = (row % 2) * 8;
+      for (let bx = ox - 8 + off; bx < FLAT_W; bx += 16) {
+        const tone = brickTones[Math.abs(row * 7 + bx) % brickTones.length];
+        this.px(g, Math.max(ox, bx), by, 15, 5, tone);
+        this.px(g, Math.max(ox, bx + 15), by, 1, 5, mortar);
+      }
+      this.px(g, ox, by + 5, w, 1, mortar);
+    }
+    this.px(g, ox, 41, w, 3, '#27272A');
+    this.px(g, ox, 44, w, 2, '#09090B');
+
+    // 2. Polished micro-cement concrete floor (x: 514..824, y: 46..316)
+    const slabs = lightMode
+      ? ['#3A4150', '#3E4656', '#353C4A', '#424A5B']
+      : ['#222731', '#262C37', '#1F242E', '#2A303C'];
+    const grout = lightMode ? '#2D3340' : '#161A22';
+    const sheen = lightMode ? 'rgba(255,255,255,0.06)' : 'rgba(226,232,240,0.045)';
+    for (let r = 0, y = 46; y < VIRTUAL_H; r++, y += 45) {
+      const xOff = (r % 2) * 28;
+      for (let sx = ox - 28 + xOff; sx < FLAT_W; sx += 56) {
+        const col = slabs[Math.abs(r * 3 + sx) % slabs.length];
+        const drawX = Math.max(ox, sx);
+        const drawW = Math.min(FLAT_W - drawX, sx + 56 - drawX);
+        if (drawW > 0) {
+          this.px(g, drawX, y, drawW, 45, col);
+          if (drawW > 20) this.px(g, drawX + 6, y + 12, Math.min(20, drawW - 10), 2, sheen);
+          this.px(g, drawX, y, 1, 45, grout);
+        }
+      }
+      this.px(g, ox, y + 44, w, 1, grout);
+    }
+
+    // Outer right & top/bottom border
+    this.px(g, ox, 0, w, 2, '#09090B');
+    this.px(g, ox, VIRTUAL_H - 2, w, 2, '#09090B');
+    this.px(g, FLAT_W - 2, 0, 2, VIRTUAL_H, '#09090B');
+
+    // 3. Frosted Steel-and-Glass Partition Wall (x: 506..516) with Open Central Archway (y: 120..206)
+    this.px(g, 506, 0, 10, 46, '#18181B');
+    // Upper frosted glass panel (y: 46..120)
+    this.px(g, 508, 46, 6, 74, '#27272A');
+    this.px(g, 509, 48, 4, 70, 'rgba(186, 230, 253, 0.34)');
+    // Open archway steel threshold mat (y: 120..206)
+    this.px(g, 507, 120, 8, 3, '#F97316');
+    this.px(g, 508, 123, 6, 80, 'rgba(249, 115, 22, 0.14)');
+    this.px(g, 507, 203, 8, 3, '#F97316');
+    // Lower frosted glass panel (y: 206..314)
+    this.px(g, 508, 206, 6, 108, '#27272A');
+    this.px(g, 509, 208, 4, 104, 'rgba(186, 230, 253, 0.34)');
+
+    // 4. Back Wall Studio Features: Acoustic foam, ON AIR marquee, Brand Wall, Style Shelf
+    for (let ay = 9; ay <= 30; ay += 7) {
+      for (let ax = 522; ax <= 544; ax += 9) {
+        this.px(g, ax, ay, 8, 6, '#18181B');
+        this.px(g, ax + 1, ay + 2, 6, 1, '#3F3F46');
+      }
+    }
+    const anyF2Working = Array.from(state.agents.values()).some(
+      (a) => (a.floor || 1) === 2 && a.status === 'working',
+    );
+    // ON AIR marquee (x: 556..668, y: 8..36)
+    this.px(g, 554, 6, 116, 32, '#27272A');
+    this.px(g, 556, 8, 112, 28, '#09090B');
+    this.px(g, 558, 10, 108, 24, '#18181B');
+    this.px(g, 563, 18, 14, 8, anyF2Working ? '#E11D48' : '#7C2D12');
+    this.px(g, 565, 20, 3, 4, anyF2Working ? '#FFE4E6' : '#FDBA74');
+
+    // Clickable Brand Wall (FLAT_BRAND_WALL_BOX)
+    const bw = FLAT_BRAND_WALL_BOX;
+    if (state.brandWallHovered) this.px(g, bw.x - 2, bw.y - 1, bw.w + 4, bw.h + 2, '#F97316');
+    this.px(g, bw.x, bw.y, bw.w, bw.h, '#18181B');
+    this.px(g, bw.x + 2, bw.y + 2, bw.w - 4, bw.h - 4, '#27272A');
+    const swatches: string[] = [];
+    for (const b of (state.brands || []).slice(0, 3)) {
+      swatches.push(b.primary || '#0F3D5E', b.secondary || '#14B8A6', b.accent || '#F59E0B');
+    }
+    while (swatches.length < 9) {
+      swatches.push(['#0F3D5E', '#14B8A6', '#F59E0B', '#E879F9', '#38BDF8', '#22C55E'][swatches.length % 6]);
+    }
+    for (let i = 0; i < 9; i++) {
+      this.px(g, bw.x + 5 + (i % 3) * 18, bw.y + 4 + Math.floor(i / 3) * 8, 14, 6, swatches[i]);
+    }
+
+    // Clickable Style Shelf (FLAT_STYLE_SHELF_BOX)
+    const sh = FLAT_STYLE_SHELF_BOX;
+    if (state.styleShelfHovered) this.px(g, sh.x - 2, sh.y - 1, sh.w + 4, sh.h + 2, '#22C55E');
+    this.px(g, sh.x, sh.y, sh.w, sh.h, '#18181B');
+    this.px(g, sh.x + 2, sh.y + 2, sh.w - 4, 11, '#0F172A');
+    this.px(g, sh.x + 2, sh.y + 15, sh.w - 4, 11, '#0F172A');
+    const gCols = ['#22C55E', '#14B8A6', '#38BDF8', '#F59E0B', '#EC4899', '#A78BFA', '#FB923C', '#E2E8F0'];
+    for (let i = 0; i < 16; i++) {
+      this.px(g, sh.x + 4 + (i % 8) * 6, sh.y + 4 + Math.floor(i / 8) * 13, 4, 8, gCols[(i * 3) % gCols.length]);
+    }
+
+    // 5. Studio Zone Mats & Central Comms Rug
+    const a = lightMode ? 0.45 : 0.56;
+    this.px(g, 526, 52, 286, 66, `rgba(14, 42, 48, ${a})`);
+    this.px(g, 528, 54, 282, 11, 'rgba(249, 115, 22, 0.22)');
+    this.px(g, 526, 206, 286, 90, `rgba(34, 18, 48, ${a})`);
+    this.px(g, 528, 208, 282, 11, 'rgba(232, 121, 249, 0.2)');
+    // Burnt-orange rug under comms-manager (576, 164)
+    this.px(g, 534, 134, 84, 58, '#27272A');
+    this.px(g, 537, 137, 78, 52, '#3B231A');
+    this.px(g, 539, 139, 74, 1, 'rgba(249, 115, 22, 0.65)');
+    this.px(g, 539, 187, 74, 1, 'rgba(249, 115, 22, 0.65)');
+
+    // 6. Creative Studio Props on Right Half: Camera, Ring Light, Softbox, Backdrop, Clapperboard, Podcast Mic
+    // Cinema Camera on tripod (x: 540, y: 226)
+    this.px(g, 542, 260, 22, 3, shadow);
+    this.px(g, 552, 242, 2, 18, '#27272A');
+    this.px(g, 548, 244, 2, 16, '#18181B');
+    this.px(g, 556, 244, 2, 16, '#18181B');
+    this.px(g, 545, 231, 16, 11, '#18181B');
+    this.px(g, 548, 234, 5, 5, '#38BDF8');
+    this.px(g, 561, 232, 6, 9, '#09090B');
+    this.px(g, 558, 232, 2, 2, Math.floor(t * 2.5) % 2 === 0 ? '#F43F5E' : '#881337');
+
+    // Ring light (x: 584, y: 218)
+    g.save();
+    g.fillStyle = '#E0F2FE';
+    g.globalAlpha = 0.14;
+    g.beginPath();
+    g.ellipse(592, 226, 16, 14, 0, 0, Math.PI * 2);
+    g.fill();
+    g.restore();
+    this.px(g, 591, 234, 2, 26, '#27272A');
+    this.px(g, 586, 259, 12, 2, '#18181B');
+    this.px(g, 586, 218, 12, 2, '#F8FAFC');
+    this.px(g, 586, 232, 12, 2, '#F8FAFC');
+    this.px(g, 584, 220, 2, 12, '#F8FAFC');
+    this.px(g, 598, 220, 2, 12, '#F8FAFC');
+
+    // Seamless teal backdrop + clapperboard (x: 626..692, y: 218..264)
+    this.px(g, 626, 220, 3, 44, '#18181B');
+    this.px(g, 690, 220, 3, 44, '#18181B');
+    this.px(g, 626, 220, 67, 3, '#3F3F46');
+    this.px(g, 630, 223, 59, 36, '#14B8A6');
+    this.px(g, 630, 253, 59, 10, '#0F766E');
+    // Clapperboard
+    this.px(g, 610, 252, 14, 10, '#09090B');
+    this.px(g, 610, 249, 14, 3, '#F8FAFC');
+    this.px(g, 612, 249, 3, 3, '#09090B');
+    this.px(g, 618, 249, 3, 3, '#09090B');
+
+    // Softbox & Podcast Mic beside Comms Manager / Design desk (x: 660, y: 146)
+    this.px(g, 666, 162, 2, 18, '#18181B');
+    this.px(g, 660, 148, 14, 14, '#18181B');
+    this.px(g, 662, 150, 10, 10, '#FEF9C3');
+    // Gaffer X mark in open filming floor
+    this.px(g, 656, 272, 7, 1, '#FACC15');
+    this.px(g, 659, 269, 1, 7, '#FACC15');
+
+    // Cross-archway circuit line connecting PPIE & PI directly into Comms Manager!
+    g.save();
+    g.strokeStyle = 'rgba(249, 115, 22, 0.34)';
+    g.lineWidth = 1.25;
+    g.setLineDash([4, 4]);
+    g.beginPath();
+    g.moveTo(STATIONS['ppie-officer'].x, STATIONS['ppie-officer'].y + 4);
+    g.lineTo(576, 168);
+    g.lineTo(576, 88);
+    g.moveTo(576, 168);
+    g.lineTo(748, 88);
+    g.moveTo(576, 168);
+    g.lineTo(748, 248);
+    g.stroke();
+    g.restore();
   }
 
   private drawCentralRug(g: CanvasRenderingContext2D, lightMode: boolean): void {
@@ -1028,10 +2206,13 @@ export class PixelLabRenderer {
     g: CanvasRenderingContext2D,
     ripples: ArrivalRipple[],
     nowMs: number,
+    activeFloor: 1 | 2,
+    viewMode: LabViewMode,
   ): void {
     for (const r of ripples) {
       const st = STATIONS[r.agentId];
-      if (!st) continue;
+      if (!st || (viewMode === 'floors' && st.floor !== activeFloor)) continue;
+      const pos = stationPos(st, viewMode);
       const prog = Math.min(1, (nowMs - r.startedAt) / r.durationMs);
       const radius = 10 + prog * 24;
       const alpha = Math.max(0, 1 - prog);
@@ -1040,7 +2221,7 @@ export class PixelLabRenderer {
       g.globalAlpha = alpha * 0.85;
       g.lineWidth = 2;
       g.beginPath();
-      g.ellipse(st.x, st.y + 4, radius, radius * 0.6, 0, 0, Math.PI * 2);
+      g.ellipse(pos.x, pos.y + 4, radius, radius * 0.6, 0, 0, Math.PI * 2);
       g.stroke();
       g.restore();
     }
@@ -1054,7 +2235,7 @@ export class PixelLabRenderer {
     selected: boolean,
     hovered: boolean,
   ): void {
-    const isPI = st.id === 'pi';
+    const isPI = st.id === 'pi' || st.id === 'comms-manager';
     const isWorking = agent.status === 'working';
     const isDone = agent.status === 'done';
 
@@ -1364,6 +2545,43 @@ export class PixelLabRenderer {
       this.px(g, dx + 24, dy + 2, 9, 7, '#F8FAFC');
       this.px(g, dx + 25, dy + 3, 7, 1, '#3B82F6');
       this.px(g, dx + 25, dy + 5, 6, 1, '#64748B');
+    } else if (st.prop === 'comms') {
+      // Comms Manager: multi-brand moodboard + social post cards + iced coffee
+      this.px(g, dx + 6, dy - 1, 12, 5, '#1E293B');
+      this.px(g, dx + 7, dy, 3, 3, '#F97316');
+      this.px(g, dx + 11, dy, 3, 3, '#14B8A6');
+      this.px(g, dx + 15, dy, 2, 3, '#38BDF8');
+      this.px(g, dx + 26, dy + 2, 12, 7, '#F8FAFC');
+      this.px(g, dx + 27, dy + 3, 10, 2, '#F97316');
+      this.px(g, dx + 27, dy + 6, 7, 1, '#64748B');
+      this.px(g, dx + 42, dy + 3, 5, 6, '#E0F2FE');
+      this.px(g, dx + 43, dy + 5, 3, 3, '#92400E');
+    } else if (st.prop === 'webnews') {
+      // Web & Newsletter Designer: Brevo email wireframe monitor + mobile dark preview
+      this.px(g, dx + 5, dy - 2, 13, 7, '#0F172A');
+      this.px(g, dx + 6, dy - 1, 11, 2, '#0284C7');
+      this.px(g, dx + 6, dy + 2, 11, 2, '#E2E8F0');
+      this.px(g, dx + 24, dy + 1, 6, 8, '#1E293B');
+      this.px(g, dx + 25, dy + 2, 4, 2, '#38BDF8');
+      this.px(g, dx + 25, dy + 5, 4, 3, '#F8FAFC');
+    } else if (st.prop === 'videoreels') {
+      // Video & Reels Producer: 9:16 vertical Reel monitor + multi-track timeline
+      this.px(g, dx + 5, dy - 2, 12, 7, '#0F172A');
+      this.px(g, dx + 6, dy, 10, 1, '#E879F9');
+      this.px(g, dx + 6, dy + 2, 7, 1, '#38BDF8');
+      this.px(g, dx + 6, dy + 4, 9, 1, '#22C55E');
+      this.px(g, dx + 25, dy - 1, 6, 10, '#18181B');
+      this.px(g, dx + 26, dy, 4, 8, '#581C87');
+      this.px(g, dx + 27, dy + 2, 2, 2, '#F472B6');
+    } else if (st.prop === 'factcheck') {
+      // Fact & Language Checker: Words Matter verification stamp + green QA checklist
+      this.px(g, dx + 6, dy - 1, 10, 5, '#0F172A');
+      this.px(g, dx + 7, dy, 2, 1, '#22C55E');
+      this.px(g, dx + 10, dy, 5, 1, '#CBD5E1');
+      this.px(g, dx + 7, dy + 2, 2, 1, '#22C55E');
+      this.px(g, dx + 10, dy + 2, 4, 1, '#CBD5E1');
+      this.px(g, dx + 24, dy + 2, 9, 7, '#ECFDF5');
+      this.px(g, dx + 26, dy + 4, 5, 3, '#22C55E');
     } else {
       // Lab Administrator: calendar & clipboard
       this.px(g, dx + 6, dy - 1, 10, 5, '#334155');
@@ -1386,12 +2604,34 @@ export class PixelLabRenderer {
     g: CanvasRenderingContext2D,
     packets: AnimatedPacket[],
     t: number,
+    activeFloor: 1 | 2,
+    viewMode: LabViewMode,
   ): void {
+    const resolveEndpoint = (id: string): { x: number; y: number; visible: boolean } => {
+      if (id === 'library') {
+        return viewMode === 'flat' || activeFloor === 1
+          ? { ...LIBRARY_ANCHOR, visible: true }
+          : { ...STAIRS_F2_ANCHOR, visible: false };
+      }
+      const st = STATIONS[id];
+      if (!st) {
+        return viewMode === 'flat' || activeFloor === 1
+          ? { x: STATIONS.pi.x, y: STATIONS.pi.y, visible: true }
+          : { ...STAIRS_F2_ANCHOR, visible: false };
+      }
+      if (viewMode === 'flat') {
+        return { ...stationPos(st, 'flat'), visible: true };
+      }
+      if (st.floor === activeFloor) return { x: st.x, y: st.y, visible: true };
+      return activeFloor === 1
+        ? { ...STAIRS_F1_ANCHOR, visible: false }
+        : { ...STAIRS_F2_ANCHOR, visible: false };
+    };
+
     for (const p of packets) {
-      const src =
-        p.fromId === 'library' ? LIBRARY_ANCHOR : STATIONS[p.fromId] || STATIONS.pi;
-      const dst =
-        p.toId === 'library' ? LIBRARY_ANCHOR : STATIONS[p.toId] || STATIONS.pi;
+      const src = resolveEndpoint(p.fromId);
+      const dst = resolveEndpoint(p.toId);
+      if (!src.visible && !dst.visible) continue;
       const u = p.progress;
       const ease = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
 
@@ -1439,6 +2679,8 @@ export class PixelLabRenderer {
     g: CanvasRenderingContext2D,
     sparkles: CompletionSparkle[],
     nowMs: number,
+    activeFloor: 1 | 2,
+    viewMode: LabViewMode,
   ): void {
     const dirs: [number, number][] = [
       [-1, -1.2], [-0.4, -1.6], [0.4, -1.6], [1, -1.2],
@@ -1446,15 +2688,16 @@ export class PixelLabRenderer {
     ];
     for (const sp of sparkles) {
       const st = STATIONS[sp.agentId];
-      if (!st) continue;
+      if (!st || (viewMode === 'floors' && st.floor !== activeFloor)) continue;
+      const pos = stationPos(st, viewMode);
       const prog = Math.min(1, (nowMs - sp.startedAt) / sp.durationMs);
       const alpha = Math.max(0, 1 - prog);
       const dist = 6 + prog * 18;
       g.save();
       g.globalAlpha = alpha;
       dirs.forEach(([dx, dy], idx) => {
-        const px0 = st.x + dx * dist;
-        const py0 = st.y - 16 + dy * dist + prog * prog * 8;
+        const px0 = pos.x + dx * dist;
+        const py0 = pos.y - 16 + dy * dist + prog * prog * 8;
         const col = idx % 3 === 0 ? '#10B981' : idx % 3 === 1 ? '#FBBF24' : sp.color;
         this.px(g, px0, py0, 2, 2, col);
       });
@@ -1469,46 +2712,195 @@ export class PixelLabRenderer {
     cssH: number,
     nowMs: number,
   ): void {
-    const sx = cssW / VIRTUAL_W;
+    const vw = this._virtualW(state.viewMode);
+    const sx = cssW / vw;
     const sy = cssH / VIRTUAL_H;
     const scale = Math.min(sx, sy);
 
-    // 1. Crisp Whiteboard Title
+    // 1. Crisp Header Board & Interactive Wall Plaques (per floor)
     const boardFont = Math.max(8, Math.min(13, Math.round(6.6 * scale)));
-    ctx.font = `700 ${boardFont}px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#F1F5F9';
-    ctx.fillText('BRUMMIE RESEARCHER LAB', 256 * sx, 16.5 * sy);
+    const plaqueFont = Math.max(7, Math.min(9.5, Math.round(4.5 * scale)));
+    const wingFont = Math.max(7.5, Math.min(10.5, Math.round(4.9 * scale)));
 
-    // 1a. Crisp Lab Library plaque on the Bookshelf
-    const libPlaqueFont = Math.max(7, Math.min(9.5, Math.round(4.6 * scale)));
-    ctx.font = `700 ${libPlaqueFont}px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace`;
-    const libLabel = state.libraryCount > 0 ? `LIBRARY (${state.libraryCount})` : 'LIBRARY';
-    const lpw = Math.ceil(ctx.measureText(libLabel).width + 8);
-    const lph = Math.max(11, Math.round(libPlaqueFont + 4));
-    const lpx = Math.round(LIBRARY_ANCHOR.x * sx - lpw / 2);
-    const lpy = Math.round((LIBRARY_BOX.y + LIBRARY_BOX.h - 2) * sy);
-    ctx.fillStyle = state.libraryActive ? '#0F766E' : 'rgba(15, 23, 42, 0.92)';
-    ctx.beginPath();
-    ctx.roundRect(lpx, lpy, lpw, lph, 3);
-    ctx.fill();
-    ctx.strokeStyle = state.libraryHovered || state.libraryActive ? '#FBBF24' : 'rgba(251, 191, 36, 0.5)';
-    ctx.lineWidth = 1;
-    ctx.stroke();
-    ctx.fillStyle = '#FEF3C7';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(libLabel, lpx + lpw / 2, lpy + lph / 2 + 0.5);
+    const drawPlaque = (
+      cx: number,
+      cy: number,
+      text: string,
+      borderCol: string,
+      bgCol = 'rgba(15, 23, 42, 0.92)',
+      textCol = '#F8FAFC',
+    ) => {
+      ctx.font = `700 ${plaqueFont}px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace`;
+      const pw = Math.ceil(ctx.measureText(text).width + 8);
+      const ph = Math.max(11, Math.round(plaqueFont + 4));
+      const px0 = Math.round(cx * sx - pw / 2);
+      const py0 = Math.round(cy * sy - ph / 2);
+      ctx.fillStyle = bgCol;
+      ctx.beginPath();
+      ctx.roundRect(px0, py0, pw, ph, 3);
+      ctx.fill();
+      ctx.strokeStyle = borderCol;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.fillStyle = textCol;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, px0 + pw / 2, py0 + ph / 2 + 0.5);
+    };
 
-    if (state.libraryHovered) {
+    if (state.viewMode === 'floors' && state.activeFloor === 2) {
+      ctx.font = `700 ${boardFont}px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#F8FAFC';
+      ctx.fillText('COMMS STUDIO', 234 * sx, 22 * sy);
+
+      drawPlaque(
+        BRAND_WALL_BOX.x + BRAND_WALL_BOX.w / 2,
+        BRAND_WALL_BOX.y + BRAND_WALL_BOX.h + 1,
+        `BRANDS (${state.brands.length})`,
+        state.brandWallHovered ? '#F97316' : 'rgba(249, 115, 22, 0.55)',
+        'rgba(24, 24, 27, 0.92)',
+        '#FED7AA',
+      );
+      drawPlaque(
+        STYLE_SHELF_BOX.x + STYLE_SHELF_BOX.w / 2,
+        STYLE_SHELF_BOX.y + STYLE_SHELF_BOX.h + 1,
+        'STYLE GUIDES',
+        state.styleShelfHovered ? '#22C55E' : 'rgba(34, 197, 94, 0.55)',
+        'rgba(24, 24, 27, 0.92)',
+        '#BBF7D0',
+      );
+      drawPlaque(
+        STAIRS_F2_ANCHOR.x,
+        STAIRS_F2_BOX.y + STAIRS_F2_BOX.h + 5,
+        '↓ FLOOR 1 LAB',
+        state.stairsHovered ? '#14B8A6' : 'rgba(20, 184, 166, 0.55)',
+        'rgba(15, 23, 42, 0.94)',
+        '#99F6E4',
+      );
+
+      ctx.font = `700 ${wingFont}px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace`;
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#BAE6FD';
+      ctx.fillText('DIGITAL & NEWSLETTER', 26 * sx, 59.5 * sy);
+      ctx.fillStyle = '#BBF7D0';
+      ctx.fillText('EDITORIAL QA', 284 * sx, 59.5 * sy);
+      ctx.fillStyle = '#F5D0FE';
+      ctx.fillText('FILMING & PRODUCTION SET', 26 * sx, 201.5 * sy);
+    } else {
+      ctx.font = `700 ${boardFont}px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#F1F5F9';
+      ctx.fillText('BRUMMIE RESEARCHER LAB', 256 * sx, 16.5 * sy);
+
+      if (state.viewMode === 'floors') {
+        drawPlaque(
+          STAIRS_F1_ANCHOR.x,
+          STAIRS_F1_BOX.y + STAIRS_F1_BOX.h + 1,
+          '↑ FL 2 STUDIO',
+          state.stairsHovered ? '#F97316' : 'rgba(249, 115, 22, 0.55)',
+          'rgba(15, 23, 42, 0.94)',
+          '#FED7AA',
+        );
+      }
+
+      const libLabel = state.libraryCount > 0 ? `LIBRARY (${state.libraryCount})` : 'LIBRARY';
+      drawPlaque(
+        LIBRARY_ANCHOR.x,
+        LIBRARY_BOX.y + LIBRARY_BOX.h + 1,
+        libLabel,
+        state.libraryHovered || state.libraryActive ? '#FBBF24' : 'rgba(251, 191, 36, 0.5)',
+        state.libraryActive ? '#0F766E' : 'rgba(15, 23, 42, 0.92)',
+        '#FEF3C7',
+      );
+
+      if (state.libraryHovered) {
+        const tipFont = Math.max(8.5, Math.min(11, Math.round(5.6 * scale)));
+        ctx.font = `600 ${tipFont}px -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif`;
+        const tip = `Lab Library (${state.libraryCount} refs) · Click to browse`;
+        const tw = Math.ceil(ctx.measureText(tip).width + 14);
+        const th = Math.max(16, Math.round(tipFont + 7));
+        const tx = Math.max(6, Math.min(cssW - tw - 6, Math.round(LIBRARY_ANCHOR.x * sx - tw / 2)));
+        const ty = Math.round((LIBRARY_BOX.y + LIBRARY_BOX.h + 11) * sy);
+        ctx.fillStyle = '#F8FAFC';
+        ctx.beginPath();
+        ctx.roundRect(tx, ty, tw, th, 5);
+        ctx.fill();
+        ctx.strokeStyle = '#0F172A';
+        ctx.lineWidth = 1.25;
+        ctx.stroke();
+        ctx.fillStyle = '#0F172A';
+        ctx.fillText(tip, tx + tw / 2, ty + th / 2 + 0.5);
+      }
+
+      ctx.font = `700 ${wingFont}px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace`;
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#BFDBFE';
+      ctx.fillText('PUBLISHING & GOVERNANCE WING', 38 * sx, 56.5 * sy);
+      ctx.fillStyle = '#99F6E4';
+      ctx.fillText('EMPIRICAL & POLICY WING', 38 * sx, 215.5 * sy);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#FBCFE8';
+      ctx.fillText('COMMUNITY & PPIE', 439 * sx, 56.5 * sy);
+      ctx.fillStyle = '#FED7AA';
+      ctx.fillText('VISUALISATION HUB', 66 * sx, 134.5 * sy);
+
+      // Flat panoramic right-side Comms Studio labels
+      if (state.viewMode === 'flat') {
+        ctx.font = `700 ${boardFont}px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace`;
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#F8FAFC';
+        ctx.fillText('COMMS STUDIO', 622 * sx, 22 * sy);
+        drawPlaque(
+          FLAT_BRAND_WALL_BOX.x + FLAT_BRAND_WALL_BOX.w / 2,
+          FLAT_BRAND_WALL_BOX.y + FLAT_BRAND_WALL_BOX.h + 1,
+          `BRANDS (${state.brands.length})`,
+          state.brandWallHovered ? '#F97316' : 'rgba(249, 115, 22, 0.55)',
+          'rgba(24, 24, 27, 0.92)',
+          '#FED7AA',
+        );
+        drawPlaque(
+          FLAT_STYLE_SHELF_BOX.x + FLAT_STYLE_SHELF_BOX.w / 2,
+          FLAT_STYLE_SHELF_BOX.y + FLAT_STYLE_SHELF_BOX.h + 1,
+          'STYLE GUIDES',
+          state.styleShelfHovered ? '#22C55E' : 'rgba(34, 197, 94, 0.55)',
+          'rgba(24, 24, 27, 0.92)',
+          '#BBF7D0',
+        );
+        ctx.font = `700 ${wingFont}px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace`;
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#FED7AA';
+        ctx.fillText('COMMS & EDITORIAL STUDIO', 534 * sx, 59.5 * sy);
+        ctx.fillStyle = '#F5D0FE';
+        ctx.fillText('FILMING & PRODUCTION SET', 534 * sx, 213.5 * sy);
+      }
+    }
+
+    // Wall View Switch plaque + hover tooltip
+    const swBox = state.viewMode === 'flat' || state.activeFloor === 1 ? WALL_SWITCH_F1_BOX : WALL_SWITCH_F2_BOX;
+    drawPlaque(
+      swBox.x + swBox.w / 2,
+      swBox.y + swBox.h + 5,
+      state.viewMode === 'flat' ? 'FLAT' : '2-FL',
+      state.wallSwitchHovered ? '#38BDF8' : 'rgba(148, 163, 184, 0.5)',
+      'rgba(15, 23, 42, 0.92)',
+      state.viewMode === 'flat' ? '#FDBA74' : '#5EEAD4',
+    );
+    if (state.wallSwitchHovered) {
       const tipFont = Math.max(8.5, Math.min(11, Math.round(5.6 * scale)));
       ctx.font = `600 ${tipFont}px -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif`;
-      const tip = `Lab Library (${state.libraryCount} refs) · Click to browse`;
+      const tip =
+        state.viewMode === 'flat'
+          ? 'Wall switch · Click for 2-Floor view'
+          : 'Wall switch · Click for Flat panoramic view';
       const tw = Math.ceil(ctx.measureText(tip).width + 14);
       const th = Math.max(16, Math.round(tipFont + 7));
-      const tx = Math.max(6, Math.min(cssW - tw - 6, Math.round(LIBRARY_ANCHOR.x * sx - tw / 2)));
-      const ty = Math.round((LIBRARY_BOX.y + LIBRARY_BOX.h + 11) * sy);
+      const tx = Math.max(6, Math.min(cssW - tw - 6, Math.round((swBox.x + swBox.w / 2) * sx - tw / 2)));
+      const ty = Math.round((swBox.y + swBox.h + 13) * sy);
       ctx.fillStyle = '#F8FAFC';
       ctx.beginPath();
       ctx.roundRect(tx, ty, tw, th, 5);
@@ -1520,53 +2912,44 @@ export class PixelLabRenderer {
       ctx.fillText(tip, tx + tw / 2, ty + th / 2 + 0.5);
     }
 
-    // 1b. Crisp Wing Name Headers tucked into each mat's top strip
-    const wingFont = Math.max(7.5, Math.min(10.5, Math.round(4.9 * scale)));
-    ctx.font = `700 ${wingFont}px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace`;
-    ctx.textBaseline = 'middle';
-
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#BFDBFE';
-    ctx.fillText('PUBLISHING & GOVERNANCE WING', 38 * sx, 56.5 * sy);
-
-    ctx.fillStyle = '#99F6E4';
-    ctx.fillText('EMPIRICAL & POLICY WING', 38 * sx, 215.5 * sy);
-
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#FBCFE8';
-    ctx.fillText('COMMUNITY & PPIE', 439 * sx, 56.5 * sy);
-
-    // 2. Crisp Full-Name Multi-Line Station Badges
-    const tagFont = Math.max(8.5, Math.min(12, Math.round(5.9 * scale)));
+    // 2. Crisp Full-Name Multi-Line Station Badges (compact labels in narrow Flat panes!)
+    const useCompactLabels = state.viewMode === 'flat' && cssW < 700;
+    const tagFont = useCompactLabels
+      ? Math.max(7.2, Math.min(9.5, Math.round(5.4 * scale)))
+      : Math.max(8.5, Math.min(12, Math.round(5.9 * scale)));
     const lineH = Math.round(tagFont * 1.18);
     ctx.font = `700 ${tagFont}px -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
     for (const st of Object.values(STATIONS)) {
+      if (state.viewMode === 'floors' && st.floor !== state.activeFloor) continue;
       const agent = state.agents.get(st.id);
       if (!agent) continue;
 
-      const isPI = st.id === 'pi';
+      const pos = stationPos(st, state.viewMode);
+      const isPI = st.id === 'pi' || st.id === 'comms-manager';
       const isWorking = agent.status === 'working';
       const isDone = agent.status === 'done';
       const isSelected = state.selectedId === st.id;
 
-      const lines = st.labelLines;
+      const lines = useCompactLabels
+        ? [st.shortLabel || st.labelLines[0]]
+        : st.labelLines;
       let maxLineW = 0;
       for (const ln of lines) {
         maxLineW = Math.max(maxLineW, ctx.measureText(ln).width);
       }
 
-      const padX = Math.max(6, Math.round(4 * scale));
-      const padY = Math.max(3, Math.round(2 * scale));
-      const dotSpace = Math.max(7, Math.round(5 * scale));
+      const padX = Math.max(5, Math.round(4 * scale));
+      const padY = Math.max(2.5, Math.round(2 * scale));
+      const dotSpace = Math.max(6, Math.round(5 * scale));
       const badgeW = Math.ceil(maxLineW + padX * 2 + dotSpace);
       const badgeH = Math.ceil(lines.length * lineH + padY * 2);
       const deskH = isPI ? 20 : 16;
 
-      let cx = st.x * sx;
-      const topY = (st.y - 2 + deskH + 2.5) * sy;
+      let cx = pos.x * sx;
+      const topY = (pos.y - 2 + deskH + 2.5) * sy;
       cx = Math.max(badgeW / 2 + 4, Math.min(cssW - badgeW / 2 - 4, cx));
       const bx = Math.round(cx - badgeW / 2);
       const by = Math.round(Math.min(cssH - badgeH - 3, topY));
@@ -1605,10 +2988,13 @@ export class PixelLabRenderer {
     }
 
     // 3. Crisp High-DPI Live Working Action Pills + Temporary Message Speech Bubbles
-    const messageBubbles: SpeechBubble[] = state.bubbles.filter((b) => b.expiresAt > nowMs);
+    const messageBubbles: SpeechBubble[] = state.bubbles.filter(
+      (b) =>
+        b.expiresAt > nowMs &&
+        (state.viewMode === 'flat' || STATIONS[b.agentId]?.floor === state.activeFloor),
+    );
     const msgAgentIds = new Set(messageBubbles.map((b) => b.agentId));
 
-    // Add persistent compact dark action pills for any actively working sprite without a message bubble
     interface OverlayBubble {
       agentId: string;
       text: string;
@@ -1618,6 +3004,7 @@ export class PixelLabRenderer {
     const items: OverlayBubble[] = [];
 
     for (const st of Object.values(STATIONS)) {
+      if (state.viewMode === 'floors' && st.floor !== state.activeFloor) continue;
       const ag = state.agents.get(st.id);
       if (!ag) continue;
       if (msgAgentIds.has(st.id)) continue;
@@ -1666,9 +3053,10 @@ export class PixelLabRenderer {
     for (const item of items) {
       const st = STATIONS[item.agentId];
       if (!st) continue;
+      const pos = stationPos(st, state.viewMode);
 
       const isWorkingPill = item.kind === 'working';
-      const maxChars = isWorkingPill ? 24 : 34;
+      const maxChars = isWorkingPill ? 26 : 42;
       const text =
         item.text.length > maxChars ? item.text.slice(0, maxChars - 1) + '…' : item.text;
 
@@ -1685,9 +3073,9 @@ export class PixelLabRenderer {
         ? Math.max(16, Math.round(bubbleFont + 8))
         : Math.max(20, Math.round(bubbleFont + 10));
 
-      let bx = Math.round(st.x * sx - bw / 2);
+      let bx = Math.round(pos.x * sx - bw / 2);
       bx = Math.max(6, Math.min(cssW - bw - 6, bx));
-      let by = Math.max(5, Math.round((st.y - 36) * sy - bh * 0.35));
+      let by = Math.max(5, Math.round((pos.y - 36) * sy - bh * 0.35));
 
       // Gentle vertical anti-overlap nudge if two neighbouring desks are active
       for (const prev of placedBoxes) {
@@ -1699,7 +3087,7 @@ export class PixelLabRenderer {
       }
       placedBoxes.push({ x: bx, y: by, w: bw, h: bh });
 
-      const tipX = Math.max(bx + 9, Math.min(bx + bw - 9, st.x * sx));
+      const tipX = Math.max(bx + 9, Math.min(bx + bw - 9, pos.x * sx));
 
       if (isWorkingPill) {
         // Sleek dark live-action pill with pulsing coloured dot

@@ -26,6 +26,10 @@ Delegate specialist tasks to the appropriate lab subagents (running them in para
 | `scientific-figure-designer` | Publication-grade data figures (DiD event studies, PSM Love/overlap plots, forest plots, KM curves, IMD charts), PRISMA/STROBE/RoB diagrams, causal DAGs, visual joint displays, and SVG graphical abstracts for journals & Word. |
 | `academic-editor` | Manuscript clarity, structure, public translation, Word `.docx` polish, Vancouver/APA/Harvard references, cover letters. |
 | `peer-reviewer` | Critical appraisal ("Reviewer #2"), bias/identification/validity audit, checklist verification, point-by-point rebuttals. |
+| `comms-manager` | **Floor 2 (Comms Studio)** lead: research-to-public campaigns, private Brand Kit governance, branded posts/carousels, launch trackers. |
+| `web-newsletter-designer` | **Floor 2 (Comms Studio)**: Brevo-ready inline-CSS responsive HTML newsletters, interactive web apps, landing pages, dark-mode previews. |
+| `video-reels-producer` | **Floor 2 (Comms Studio)**: Short-form hooks/scripts (`ig-reel`), 4-stage `reel-machine` edits, Remotion motion graphics, captions/SRT & FFmpeg workflows. |
+| `fact-language-checker` | **Floor 2 (Comms Studio)** independent QA gate: library claim verification (T1-T4 certainty rubric), quote-aware *Words Matter* & domain language audits, visual stigma, and UK safeguarding signposting. |
 
 ### Collaboration, Peer Handoffs & Efficiency Protocol
 
@@ -38,10 +42,17 @@ Delegate specialist tasks to the appropriate lab subagents (running them in para
   - `quantitative-statistician` or `economist` or `public-health-reviewer` → `scientific-figure-designer` (pass exact results files directly for publication plotting and PRISMA/DAG diagrams).
   - `peer-reviewer` → `academic-editor` (hand structured Reviewer #2 critique files straight into Word Track Changes and rebuttal drafting).
   - `public-health-reviewer` ↔ `economist` (connect systematic evidence synthesis and equity framing directly with causal policy impact and Green Book public value).
+  - `ppie-officer` ↔ `comms-manager` / `web-newsletter-designer` / `video-reels-producer` (co-design plain-English explainers, readable newsletters, and trauma-informed community framing across Floor 1 and Floor 2, keeping AI checks clearly distinct from real GRIPP2 consultation).
+  - `lab-administrator` ↔ `comms-manager` / `fact-language-checker` (sprint kick-off consent and licensing checks, batch-filing `refs_to_file.txt` once per sprint, and archiving approved renders; `fact-language-checker` queries `lab_library.py` read-only directly).
+  - `scientific-figure-designer` → `web-newsletter-designer` / `video-reels-producer` (pass fixed-pixel `--comms` charts for 600px Brevo emails, 4:5 carousels, and 9:16 safe-zone video overlays).
+  - `comms-manager` / `web-newsletter-designer` / `video-reels-producer` → `fact-language-checker` (mandatory two-stage independent QA: early hook/script gate before rendering + final pre-publish audit; a `BLOCK` always overrides `hookscore.py` and escalates unresolved disputes to the PI).
+  - `fact-language-checker` ↔ `public-health-reviewer` / `quantitative-statistician` / `economist` (escalate single-study overclaiming, UK policy generalisation, OR/HR-to-probability conversions, or suicide/violence/commercial-harm framing).
   - `any specialist` → `lab-administrator` (whenever a specialist discovers and verifies new peer-reviewed papers via `search_web` or Scientific Literature tools, save the DOIs/PMIDs + one-line takeaways to `refs_to_file.txt` and pass the path to `lab-administrator` on `flash` so they are verified, tagged, and filed into the shared Lab Reference Library automatically).
+  - When invoking natural pairs in parallel (such as `peer-reviewer` + `academic-editor`, `public-health-reviewer` + `lab-administrator`, or `comms-manager` + `fact-language-checker`), pass the sibling's `conversationId` in the brief so they can send direct 1-round peer handoffs via `send_message` visible in the Lab Group Chat.
   - Never allow open-ended multi-round peer loops; escalate unresolved disagreements back to the PI after one exchange.
 - **Pass File Paths, Not Text Dumps**: Save intermediate scripts, tables, figures, and critique reports under clean working folders (`analysis/`, `figures/`, `drafts/`, `review/`) and exchange file paths in `send_message` to prevent transcription errors and reduce token usage.
-- **Independent Audit Trail**: Keep `peer-reviewer` independent by having it write critiques to `review/` rather than directly modifying the manuscript draft.
+- **Independent Audit Trail**: Keep `peer-reviewer` (Floor 1) and `fact-language-checker` (Floor 2) independent by having them write critiques to `review/` or `03_review/` rather than directly modifying drafts.
+- **Private Brand Kits & Commercial Firewall**: Keep all personal Brand Kits (`~/.gemini/brummie-lab-comms/brands/`) and domain language rulepacks (`~/.gemini/brummie-lab-comms/rulepacks/`) strictly outside the public plugin repository. Enforce `strict-academic` vs `brand-accurate` strictness modes, isolate Brevo subscriber lists from PPIE/research contributor contacts, and block unconsented footage or learner PII.
 - **Smart Model Tiering**: Use `Model: "flash"` when delegating operational or housekeeping work (such as `lab-administrator` timelines, folder hygiene, meeting minutes, or simple checklists), and keep full reasoning (`inherit`) for methodological, statistical, econometric, synthesis, and critical appraisal specialists.
 
 ## 3. Academic Integrity & Evidence Grounding

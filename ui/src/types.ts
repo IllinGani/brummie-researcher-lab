@@ -5,6 +5,8 @@ export interface LabAgent {
   name: string;
   short: string;
   accent: string;
+  floor?: 1 | 2;
+  department?: 'research' | 'comms';
   wing?: string;
   skills?: string[];
   specialty: string;
@@ -18,6 +20,20 @@ export interface LabAgent {
   tools_used: string[];
 }
 
+export interface BrandKitSummary {
+  slug: string;
+  display_name: string;
+  handle: string;
+  strictness: string;
+  primary: string;
+  secondary: string;
+  accent: string;
+  platform: string;
+  rulepacks: string[];
+  remotion_licensed: boolean;
+  source: 'local' | 'template';
+}
+
 export interface LabMessage {
   id: string;
   ts: number;
@@ -28,6 +44,7 @@ export interface LabMessage {
   kind: 'delegate' | 'message' | 'reply' | 'library';
   model_tier?: string;
   text: string;
+  full_text?: string;
 }
 
 export interface LibraryEntry {
@@ -71,6 +88,7 @@ export interface LabFile {
   name: string;
   ext: string;
   kind: 'report' | 'figure' | 'draft' | 'data' | 'code';
+  department?: 'research' | 'comms';
   size: number;
   mtime: number;
   project?: string;
@@ -88,6 +106,8 @@ export interface LabSnapshot {
   sessions: LabSessionSummary[];
   stats: {
     active_specialists: number;
+    floor1_active?: number;
+    floor2_active?: number;
     completed_specialists: number;
     total_specialists: number;
     total_messages: number;
@@ -96,6 +116,7 @@ export interface LabSnapshot {
   messages: LabMessage[];
   files?: LabFile[];
   library?: LabLibrarySnapshot;
+  brands?: BrandKitSummary[];
 }
 
 export interface AnimatedPacket {
