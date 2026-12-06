@@ -66,6 +66,84 @@ PLACEHOLDER_RE = re.compile(r"\[(TBD|TODO|INSERT[^\]]*|CONFIRM[^\]]*|PLACEHOLDER
 EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b")
 UK_MOBILE_RE = re.compile(r"(?:\+44\s?7\d{3}|\b07\d{3})[\s\-]?\d{3}[\s\-]?\d{3}\b")
 HR_RE = re.compile(r"^\s*([-*_])\1{2,}\s*$", re.MULTILINE)
+VANCOUVER_TOKEN_RE = re.compile(
+    r"(?:\[(\d{1,3}(?:\s*[-–]\s*\d{1,3})?(?:\s*,\s*\d{1,3}(?:\s*[-–]\s*\d{1,3})?)*)\](?!\s*\())"
+    r"|(?:\^\[?(\d{1,3}(?:\s*[-–]\s*\d{1,3})?(?:\s*,\s*\d{1,3}(?:\s*[-–]\s*\d{1,3})?)*)\]?\^)"
+)
+
+
+def _expand_num_list(spec: str) -> List[int]:
+    nums: List[int] = []
+    for part in spec.split(","):
+        p = part.strip()
+        m = re.match(r"^(\d{1,3})\s*[-–]\s*(\d{1,3})$", p)
+        if m:
+            lo, hi = int(m.group(1)), int(m.group(2))
+            if 1 <= lo <= hi <= 500 and (hi - lo) <= 40:
+                nums.extend(range(lo, hi + 1))
+        elif re.fullmatch(r"\d{1,3}", p):
+            val = int(p)
+            if 1 <= val <= 500:
+                nums.append(val)
+    return nums
+
+
+def check_vancouver_citations(text: str) -> Dict[str, Any]:
+    """Audit sequential first-appearance Vancouver numbering, orphan refs, and uncited entries."""
+    parts = re.split(r"(?im)^#{1,3}\s+(?:references|bibliography)\b", text, maxsplit=1)
+    body_part = parts[0]
+    ref_part = parts[1] if len(parts) > 1 else ""
+
+    # Strip fenced code blocks before scanning body citations
+    body_clean = re.sub(r"```.*?```", "", body_part, flags=re.DOTALL)
+    in_text_seq: List[int] = []
+    for m in VANCOUVER_TOKEN_RE.finditer(body_clean):
+        spec = m.group(1) or m.group(2) or ""
+        in_text_seq.extend(_expand_num_list(spec))
+
+    seen: set = set()
+    first_order: List[int] = []
+    out_of_order: List[str] = []
+    max_seen = 0
+    for n in in_text_seq:
+        if n not in seen:
+            seen.add(n)
+            first_order.append(n)
+            if n != max_seen + 1:
+                out_of_order.append(f"[{n}] appeared before [{max_seen + 1}]")
+            if n > max_seen:
+                max_seen = n
+
+    ref_nums: List[int] = []
+    dup_refs: List[int] = []
+    ref_seen: set = set()
+    for line in ref_part.splitlines():
+        rm = re.match(r"^\s*(\d{1,3})\.\s+\S", line)
+        if rm:
+            num = int(rm.group(1))
+            if num in ref_seen:
+                dup_refs.append(num)
+            ref_seen.add(num)
+            ref_nums.append(num)
+
+    ref_set = set(ref_nums)
+    missing_in_refs = sorted(seen - ref_set)
+    uncited_refs = sorted(ref_set - seen)
+    ref_seq_gaps: List[int] = []
+    if ref_nums:
+        expected_refs = set(range(1, max(ref_nums) + 1))
+        ref_seq_gaps = sorted(expected_refs - ref_set)
+
+    return {
+        "in_text_unique": len(seen),
+        "ref_count": len(ref_nums),
+        "first_order": first_order,
+        "out_of_order": out_of_order,
+        "missing_in_refs": missing_in_refs,
+        "uncited_refs": uncited_refs,
+        "dup_refs": sorted(set(dup_refs)),
+        "ref_seq_gaps": ref_seq_gaps,
+    }
 
 
 def _read_text(path: Path) -> str:
@@ -140,7 +218,14 @@ def estimate_word_pages(text: str, preset: str = "brief") -> Dict[str, Any]:
     ref_lines = [ln.strip() for ln in ref_part.splitlines() if ln.strip() and not ln.strip().startswith("#")]
     ref_count = len(ref_lines)
 
-    if preset == "manuscript":
+    if preset == "thesis":
+        words_per_page = 290.0
+        heading_w = 0.075
+        table_header_w = 0.09
+        table_row_w = 0.07
+        ref_w = 0.055
+        masthead_w = 0.10
+    elif preset == "manuscript":
         words_per_page = 320.0
         heading_w = 0.065
         table_header_w = 0.08
@@ -183,6 +268,7 @@ def run_preflight(
     forbidden: Optional[List[str]] = None,
     preset: str = "brief",
     target_pages: Optional[float] = None,
+    check_vancouver: bool = False,
 ) -> Dict[str, Any]:
     raw = _read_text(path)
     body = extract_body_prose(raw)
@@ -191,6 +277,24 @@ def run_preflight(
 
     errors: List[str] = []
     warnings: List[str] = []
+
+    vanc_report: Optional[Dict[str, Any]] = None
+    if check_vancouver:
+        vanc_report = check_vancouver_citations(raw)
+        if vanc_report["out_of_order"]:
+            errors.append(
+                f"Vancouver numbering out of first-appearance order: {', '.join(vanc_report['out_of_order'][:6])}"
+            )
+        if vanc_report["missing_in_refs"]:
+            errors.append(
+                f"In-text Vancouver citation(s) missing from References list: {vanc_report['missing_in_refs'][:10]}"
+            )
+        if vanc_report["dup_refs"]:
+            errors.append(f"Duplicate reference number(s) in References list: {vanc_report['dup_refs'][:10]}")
+        if vanc_report["ref_seq_gaps"]:
+            errors.append(f"Skipped reference number(s) in References list: {vanc_report['ref_seq_gaps'][:10]}")
+        if vanc_report["uncited_refs"]:
+            warnings.append(f"Uncited reference(s) in References list: {vanc_report['uncited_refs'][:10]}")
 
     if max_words is not None and body_words > max_words:
         errors.append(f"Body word count ({body_words}) exceeds --max-words limit ({max_words}).")
@@ -287,6 +391,7 @@ def run_preflight(
         "estimated_pages": page_est["estimated_pages"],
         "target_pages": target_pages,
         "page_breakdown": page_est,
+        "vancouver": vanc_report,
         "citations": citation_summary,
         "errors": errors,
         "warnings": warnings,
@@ -298,8 +403,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="Pre-flight quality gate for academic drafts (.md or .docx)")
     parser.add_argument("draft", help="Path to Markdown or Word draft")
     parser.add_argument("--max-words", type=int, help="Maximum allowed body prose word count")
-    parser.add_argument("--preset", choices=("brief", "manuscript"), default="brief", help="Word layout preset for page estimation (default: brief)")
+    parser.add_argument("--preset", choices=("brief", "manuscript", "thesis"), default="brief", help="Word layout preset for page estimation (default: brief)")
     parser.add_argument("--target-pages", type=float, default=None, help="Target printed A4 page budget (warns if estimate exceeds target by >15%)")
+    parser.add_argument("--check-vancouver", action="store_true", help="Verify sequential first-appearance Vancouver numbering and References completeness")
     parser.add_argument("--us-english", action="store_true", help="Disable British English spelling check")
     parser.add_argument("--no-library-check", action="store_true", help="Skip Lab Reference Library check")
     parser.add_argument("--library-dir", help="Optional override path to Lab Reference Library")
@@ -322,6 +428,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         forbidden=forbidden,
         preset=args.preset,
         target_pages=args.target_pages,
+        check_vancouver=args.check_vancouver,
     )
 
     cap_txt = f" / {res['max_words']} max" if res["max_words"] else ""
@@ -333,6 +440,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         f"  Estimated pages: {res['estimated_pages']:.1f} A4 ({pb['preset']} preset; "
         f"{pb['table_rows']} table rows, {pb['ref_count']} refs){tgt_txt}"
     )
+    if res.get("vancouver"):
+        vr = res["vancouver"]
+        print(f"  Vancouver check: {vr['in_text_unique']} unique cited, {vr['ref_count']} numbered refs")
     c = res["citations"]
     print(f"  Library DOIs/keys: {c['matched']} matched, {c['unverified']} unverified, {c['missing']} missing")
     print(f"  Errors: {len(res['errors'])} | Warnings: {len(res['warnings'])}")

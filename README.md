@@ -1,4 +1,4 @@
-# Brummie Researcher Lab (v2.0.0)
+# Brummie Researcher Lab (v2.1.0)
 
 A multidisciplinary personal research lab and creative communications studio plugin for **Google Antigravity**, built by **Illin Gani** (*The Brummie Researcher*, [illingani.co.uk](https://illingani.co.uk)).
 
@@ -64,8 +64,8 @@ The plugin ships with a built-in 2D pixel-art animated visualiser powered by Ant
 Skills load automatically on demand (progressive disclosure):
 
 ### Research Lab Skills (12)
-- **`lab-reference-library`**: Shared personal reference library (`~/.gemini/brummie-lab-library/`, strictly outside GitHub) with zero-dependency CLI (`scripts/lab_library.py`) supporting Mendeley `.ris`/`.bib` import, earliest-year CrossRef/OpenAlex/PubMed verification, `update` metadata patching, relevance-ranked prefix search, Vancouver/APA/Harvard citing, batch DOI/PMID ingest, and draft citation auditing.
-- **`word-manuscript-prep`**: Word `.docx` formatting, three-line tables, Track Changes revision tables, instant Markdown-to-Word export (`scripts/md_to_academic_docx.py`), and automated Pre-Flight Quality Gate (`scripts/preflight_check.py`: body word caps, printed A4 `--target-pages` page-budget estimator, UK English, zero em-dashes/placeholders, PII checks, and Lab Library citation audit).
+- **`lab-reference-library`**: Shared personal reference library (`~/.gemini/brummie-lab-library/`, strictly outside GitHub) with zero-dependency CLI (`scripts/lab_library.py`) supporting Mendeley `.ris`/`.bib` import, earliest-year CrossRef/OpenAlex/PubMed verification, `update` metadata patching, AND (`--query`), multi-term OR (`--any`), and batch (`--batch`) searches with `--format compact`, Vancouver/APA/Harvard citing, batch DOI/PMID ingest, and strict Vancouver reference-list metadata auditing (`audit --strict`).
+- **`word-manuscript-prep`**: Word `.docx` formatting, three-line tables, Track Changes revision tables, one-shot thesis material extractor (`scripts/thesis_extract.py` caching `.docx` prose, tables, comments, Mendeley CSL citations, PDFs, and CSV summaries), instant Markdown-to-Word export (`scripts/md_to_academic_docx.py` with `brief`, `manuscript`, and UK PhD `--preset thesis` 4cm binding margins + superscript Vancouver citations), and automated Pre-Flight Quality Gate (`scripts/preflight_check.py`: body word caps, printed A4 `--target-pages` page-budget estimator, `--check-vancouver` sequential numbering audit, UK English, zero em-dashes/placeholders, PII checks, and Lab Library citation audit).
 - **`research-workspace-icm`**: ICM-inspired multi-session workspace scaffolding and cold-start Walk Test (`scripts/init_research_workspace.py`) for PhD chapters, systematic reviews, and grant bids.
 - **`scientific-figure-generator`**: Publication-grade plotting (Python/R/Stata), PRISMA/STROBE/RoB diagrams, causal DAGs, Okabe-Ito colourblind-safe styling (`scripts/brummie_plot_theme.py`), and fixed-pixel `--comms` presets (`email_600`, `carousel_4x5`, `reel_9x16_dark`, `reel_9x16_transparent`).
 - **`ppie-pirit-protocol`**: End-to-end PPIE workflow using the PIRIT toolkit, NIHR UK Standards, trauma-informed safeguarding, NIHR Payment Guidance, and GRIPP2 reporting.
@@ -86,6 +86,7 @@ Skills load automatically on demand (progressive disclosure):
 ## Reusable Multi-Agent Pipelines & Automated Verification
 
 - **One-command `run_workflow` pipelines (`workflows/`)**:
+  - `workflows/thesis_chapter_sprint.py`: Two-gate PhD thesis chapter pipeline using `thesis_extract.py` shared caching, Evidence Matrix + Stage-1 Spec Audit, UK PhD `--preset thesis` export, sequential Vancouver & library metadata verification, and Dual Gate 2 Peer Reviewer #2 + Fact & Grounding Challenger audits.
   - `workflows/grant_bid_sprint.py`: Parallel UK grant/fellowship bid drafting with PIRIT PPIE, Green Book value for money, and mock panel review.
   - `workflows/commentary_brief_pipeline.py`: Fast 1 to 2 page academic commentary or policy brief pipeline with Reviewer #2 critique and `.docx` pre-flight.
   - `workflows/manuscript_pre_submission_audit.py`: Multi-angle pre-submission audit covering methods, reporting checklists, prose, and library citations.

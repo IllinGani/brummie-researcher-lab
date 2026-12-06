@@ -175,19 +175,27 @@ def test_4_bundle_and_leak_scan() -> None:
 
 
 def test_5_docx_and_preflight() -> None:
-    print("[5/11] Testing md_to_academic_docx.py and preflight_check.py...")
+    print("[5/11] Testing md_to_academic_docx.py (--preset thesis), preflight_check.py (--check-vancouver), and thesis_extract.py...")
     docx_script = PLUGIN_ROOT / "skills/word-manuscript-prep/scripts/md_to_academic_docx.py"
     pf_script = PLUGIN_ROOT / "skills/word-manuscript-prep/scripts/preflight_check.py"
+    ext_script = PLUGIN_ROOT / "skills/word-manuscript-prep/scripts/thesis_extract.py"
 
     sample_ok = (
-        "# Public Health Commentary\n\n"
+        "# Chapter 7: General Discussion\n\n"
         "## Overview\n\n"
-        "This programme evaluates place-based violence prevention across UK neighbourhoods with proportionate safeguards.\n\n"
-        "| Group | Rate |\n| :--- | ---: |\n| IMD Q1 | 12.4% |\n"
+        "This programme evaluates place-based violence prevention across UK neighbourhoods^1^ with proportionate safeguards [2].\n\n"
+        "Table 7.1: Summary of neighbourhood rates\n\n"
+        "| Group | Rate |\n| :--- | ---: |\n| IMD Q1 | 12.4% |\n\n"
+        "## References\n\n"
+        "1. Marmot M. Health equity in England. BMJ. 2020;368:m693.\n"
+        "2. Ford DV. The SAIL Databank. BMC Health Serv Res. 2009;9(1):157.\n"
     )
     sample_bad = (
         "# Bad Draft\n\n"
-        "This organization will analyze behavior \u2014 [TBD] with contact test@example.com and 07700900123.\n"
+        "This organization will analyze behavior \u2014 [TBD] with contact test@example.com and 07700900123 [2] then [1].\n\n"
+        "## References\n\n"
+        "1. First Ref. J Test. 2020;1:1.\n"
+        "3. Skipped Ref. J Test. 2021;2:2.\n"
     )
 
     with tempfile.TemporaryDirectory(prefix="brummie_docx_") as tmp:
@@ -195,18 +203,28 @@ def test_5_docx_and_preflight() -> None:
         ok_md = tp / "ok.md"
         ok_md.write_text(sample_ok, encoding="utf-8")
         out_docx = tp / "ok.docx"
-        run_cmd([sys.executable, str(docx_script), str(ok_md), str(out_docx), "--preset", "manuscript", "--preflight", "--max-words", "50"])
+        run_cmd([
+            sys.executable, str(docx_script), str(ok_md), str(out_docx),
+            "--preset", "thesis", "--preflight", "--check-vancouver", "--max-words", "50",
+        ])
         with zipfile.ZipFile(out_docx, "r") as zf:
             assert zf.testzip() is None
             for n in zf.namelist():
                 if n.endswith(".xml") or n.endswith(".rels"):
                     ET.fromstring(zf.read(n))
+            doc_xml = zf.read("word/document.xml").decode("utf-8")
+            assert 'w:left="2268"' in doc_xml, "Expected 4.0cm UK PhD binding left margin (2268 twips) in thesis preset"
+            assert 'w:vertAlign w:val="superscript"' in doc_xml, "Expected superscript Vancouver run in thesis docx"
 
         bad_md = tp / "bad.md"
         bad_md.write_text(sample_bad, encoding="utf-8")
-        res_bad = run_cmd([sys.executable, str(pf_script), str(bad_md), "--max-words", "5", "--no-library-check", "--forbidden", "organization"], expect_ok=False)
+        res_bad = run_cmd([
+            sys.executable, str(pf_script), str(bad_md),
+            "--max-words", "5", "--no-library-check", "--check-vancouver", "--forbidden", "organization",
+        ], expect_ok=False)
         assert res_bad.returncode == 2
         assert "em-dash" in res_bad.stdout and "placeholder" in res_bad.stdout and "mobile" in res_bad.stdout
+        assert "out of first-appearance order" in res_bad.stdout and "missing from References" in res_bad.stdout
 
         # Test printed A4 page-budget estimator (--target-pages)
         long_md = tp / "long_brief.md"
@@ -216,7 +234,37 @@ def test_5_docx_and_preflight() -> None:
         long_md.write_text(f"# Long Brief\n\n## Methods\n\n{long_prose}\n\n{long_table}\n\n## References\n\n{long_refs}\n", encoding="utf-8")
         res_pg = run_cmd([sys.executable, str(pf_script), str(long_md), "--preset", "brief", "--target-pages", "2", "--no-library-check", "--strict"], expect_ok=False)
         assert res_pg.returncode == 2 and "Estimated printed length" in res_pg.stdout and "exceeds --target-pages 2" in res_pg.stdout, res_pg.stdout
-    print("  OK .docx OOXML integrity & preflight gate (word cap, page budget, em-dash, placeholder, PII, forbidden terms)")
+
+        # Test one-shot thesis_extract.py on a synthetic .docx (with comments & Mendeley CSL JSON) + duplicate + CSV
+        src_dir = tp / "thesis_src"
+        src_dir.mkdir()
+        csl_docx = src_dir / "Chapter1_v1.docx"
+        with zipfile.ZipFile(out_docx, "r") as zin, zipfile.ZipFile(csl_docx, "w") as zout:
+            for item in zin.infolist():
+                raw_bytes = zin.read(item.filename)
+                if item.filename == "word/document.xml":
+                    csl_payload = '{"citationItems":[{"itemData":{"title":"SAIL Databank Profile","DOI":"10.23889/ijpds.v4i2.1134","issued":{"date-parts":[[2019]]},"author":[{"family":"Jones","given":"Kerina"}]}}]}'
+                    inject = f'<w:p><w:r><w:instrText>ADDIN CSL_CITATION {csl_payload}</w:instrText></w:r></w:p></w:body>'
+                    raw_bytes = raw_bytes.decode("utf-8").replace("</w:body>", inject).encode("utf-8")
+                zout.writestr(item, raw_bytes)
+            zout.writestr(
+                "word/comments.xml",
+                '<?xml version="1.0" encoding="UTF-8"?><w:comments xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                '<w:comment w:id="1" w:author="Supervisor" w:date="2026-01-01"><w:p><w:r><w:t>Tighten subgroup framing.</w:t></w:r></w:p></w:comment></w:comments>',
+            )
+        (src_dir / "Chapter1_v1_copy.docx").write_bytes(csl_docx.read_bytes())
+        (src_dir / "S3_rates.csv").write_text("Year,Events\n2020,100\n2021,120\n", encoding="utf-8")
+
+        cache_dir = tp / "extracted_cache"
+        res_ext = run_cmd([sys.executable, str(ext_script), str(src_dir), "--out-dir", str(cache_dir), "--json"])
+        manifest = json.loads(res_ext.stdout)
+        assert manifest["total_files"] == 3 and manifest["duplicate_count"] == 1
+        assert (cache_dir / "INDEX.md").is_file() and (cache_dir / "manifest.json").is_file()
+        ch1_rec = next(r for r in manifest["files"] if r["name"] == "Chapter1_v1.docx")
+        assert ch1_rec["comment_count"] == 1 and ch1_rec["citation_count"] == 1 and ch1_rec["table_count"] == 1
+        assert "Tighten subgroup framing." in Path(ch1_rec["cached_md"]).read_text(encoding="utf-8")
+        assert "10.23889/ijpds.v4i2.1134" in Path(ch1_rec["citations_json"]).read_text(encoding="utf-8")
+    print("  OK .docx thesis preset, Vancouver sequential preflight, page budget & one-shot thesis_extract.py passed")
 
 
 def test_6_plot_theme() -> None:
@@ -305,7 +353,32 @@ def test_7_lab_library() -> None:
         assert "[UPDATED] salinas2022_detecting" in res_up.stdout and "2022" in res_up.stdout, res_up.stdout
         bib_txt = (lib_dir / "library.bib").read_text(encoding="utf-8")
         assert "@article{salinas2022_detecting," in bib_txt and "year = {2022}" in bib_txt
-    print("  OK Mendeley .ris/.bib import, DOI cleaning, earliest-year logic, update CLI, batch ingest & prefix search passed")
+
+        # Test OR search (--any), batch lookup (--batch), compact format, and Vancouver reference metadata drift audit
+        res_any = run_cmd([
+            sys.executable, str(lib_script), "--library-dir", str(lib_dir),
+            "search", "--any", "Pozzar,Salinas", "--format", "compact",
+        ])
+        assert "salinas2022_detecting |" in res_any.stdout and "10.2196/23021" in res_any.stdout, res_any.stdout
+
+        res_batch = run_cmd([
+            sys.executable, str(lib_script), "--library-dir", str(lib_dir),
+            "search", "--batch", "salinas2022_detecting,10.2196/23021,nonexistent_paper", "--format", "compact",
+        ])
+        assert "[HIT: salinas2022_detecting]" in res_batch.stdout and "[HIT: 10.2196/23021]" in res_batch.stdout and "[MISS] nonexistent_paper" in res_batch.stdout
+
+        vanc_draft = tp / "vanc_audit.md"
+        vanc_draft.write_text(
+            "# Chapter Draft\n\nBody [1].\n\n## References\n\n"
+            "1. Salinas MR. Detecting fraudulent responses in internet surveys. West J Nurs Res. 2024;45(1):93-99. doi:10.1177/01939459221098468\n",
+            encoding="utf-8",
+        )
+        res_aud = run_cmd([
+            sys.executable, str(lib_script), "--library-dir", str(lib_dir),
+            "audit", str(vanc_draft), "--strict",
+        ], expect_ok=False)
+        assert res_aud.returncode == 2 and "year '2024' != library '2022'" in res_aud.stdout, res_aud.stdout
+    print("  OK Mendeley import, DOI cleaning, earliest-year, update, --any/--batch search & Vancouver metadata audit passed")
 
 
 def test_8_quant_toolkits() -> None:
@@ -419,7 +492,18 @@ def test_10_hook_and_mcp_server() -> None:
         assert "brands" in snap and len(snap["brands"]) >= 1
         assert snap["stats"]["total_specialists"] == 14
         assert lines[2]["result"]["isError"] is True, "Expected non-library URL to be rejected by allowlist!"
-    print("  OK hook multi-path run_command capture, MCP get_lab_state (2 floors + brands) & allowlist verified")
+
+        # Verify Teamwork academic role desk routing avoids desk collisions
+        srv_spec = importlib.util.spec_from_file_location("lab_mcp_server_test", server)
+        assert srv_spec and srv_spec.loader
+        srv_mod = importlib.util.module_from_spec(srv_spec)
+        srv_spec.loader.exec_module(srv_mod)
+        assert srv_mod._resolve_desk("teamwork_challenger", "Fact & Grounding Challenger") == "fact-language-checker"
+        assert srv_mod._resolve_desk("teamwork_reviewer", "Peer Reviewer #2") == "peer-reviewer"
+        assert srv_mod._resolve_desk("teamwork_spec_miner", "Thesis Spec & Evidence Miner") == "public-health-reviewer"
+        assert srv_mod._resolve_desk("teamwork_implementer", "Academic Synthesis & Discussion Writer") == "academic-editor"
+        assert srv_mod._resolve_desk("teamwork_test_writer", "Citation, Grounding & Word QA Verifier") == "lab-administrator"
+    print("  OK hook multi-path capture, MCP get_lab_state (2 floors + brands), Teamwork routing & allowlist verified")
 
 
 def test_11_comms_studio_toolkits() -> None:

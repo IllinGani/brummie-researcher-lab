@@ -544,16 +544,23 @@ const LEGACY_ID_MAP: Record<string, string> = {
 
 function mapAgentId(id: string, roleLabel?: string): string {
   const lbl = (roleLabel || '').toLowerCase();
-  if (lbl.includes('fact & language') || lbl.includes('fact-language') || lbl.includes('fact check')) return 'fact-language-checker';
+  if (
+    lbl.includes('fact & language') ||
+    lbl.includes('fact-language') ||
+    lbl.includes('fact & grounding') ||
+    lbl.includes('grounding challenger') ||
+    lbl.includes('fact check')
+  )
+    return 'fact-language-checker';
   if (lbl.includes('video & reels') || lbl.includes('video-reels') || lbl.includes('reel-machine')) return 'video-reels-producer';
   if (lbl.includes('web & newsletter') || lbl.includes('web-newsletter') || lbl.includes('brevo')) return 'web-newsletter-designer';
   if (lbl.includes('comms manager') || lbl.includes('comms-manager')) return 'comms-manager';
   if (lbl.includes('ppie') || lbl.includes('public involvement')) return 'ppie-officer';
   if (lbl.includes('mixed method')) return 'mixed-methods-researcher';
-  if (lbl.includes('public health') || lbl.includes('systematic review')) return 'public-health-reviewer';
-  if (lbl.includes('peer review') || lbl.includes('reviewer #2')) return 'peer-reviewer';
-  if (lbl.includes('academic editor')) return 'academic-editor';
-  if (lbl.includes('lab admin')) return 'lab-administrator';
+  if (lbl.includes('public health') || lbl.includes('systematic review') || lbl.includes('evidence miner')) return 'public-health-reviewer';
+  if (lbl.includes('peer review') || lbl.includes('reviewer #2') || lbl.includes('spec auditor')) return 'peer-reviewer';
+  if (lbl.includes('academic editor') || lbl.includes('discussion writer') || lbl.includes('synthesis writer') || lbl.includes('chapter writer')) return 'academic-editor';
+  if (lbl.includes('lab admin') || lbl.includes('word qa verifier') || lbl.includes('citation, grounding')) return 'lab-administrator';
   if (lbl.includes('economist')) return 'economist';
   if (lbl.includes('qualitative')) return 'qualitative-researcher';
   if (lbl.includes('figure')) return 'scientific-figure-designer';

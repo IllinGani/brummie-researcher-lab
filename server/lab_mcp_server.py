@@ -344,18 +344,15 @@ def _resolve_desk(type_name: str, role: str = "", prompt: str = "") -> str:
 
     if t in ("pi", "teamwork", "teamwork_orchestrator", "coordinator"):
         return "pi"
-    if t in ("teamwork_interviewer", "teamwork_spec_miner"):
-        return "lab-administrator"
-    if t in ("teamwork_spec_reviewer", "teamwork_reviewer", "teamwork_challenger"):
-        return "peer-reviewer"
-    if t in ("teamwork_test_writer",):
-        return "quantitative-statistician"
     if t in ("research",):
         return "public-health-reviewer"
 
-    # Smart role/prompt routing for teamwork_implementer or custom helpers
+    # Smart role/prompt routing BEFORE generic teamwork_* defaults so academic Teamwork roles
+    # (e.g. Fact & Grounding Challenger, Thesis Spec & Evidence Miner, Discussion Writer, Word QA Verifier)
+    # illuminate their true specialist desks instead of colliding onto a single fallback desk.
+    role_low = (role or "").lower()
     haystack = f"{role or ''} {(prompt or '')[:220]}".lower()
-    if any(k in haystack for k in ("fact-language", "fact check", "language check", "words matter", "language_audit", "safeguarding gate")):
+    if any(k in haystack for k in ("fact-language", "fact & language", "fact & grounding", "fact check", "grounding challenger", "language check", "words matter", "language_audit", "safeguarding gate")):
         return "fact-language-checker"
     if any(k in haystack for k in ("reel", "remotion", "reel-machine", "storyboard", "video edit", "hookscore", "srt")):
         return "video-reels-producer"
@@ -369,9 +366,15 @@ def _resolve_desk(type_name: str, role: str = "", prompt: str = "") -> str:
         return "mixed-methods-researcher"
     if any(k in haystack for k in ("figure", "plot", "chart", "svg", "diagram", "visual")):
         return "scientific-figure-designer"
+    if any(k in role_low for k in ("peer reviewer", "reviewer #2", "spec auditor")):
+        return "peer-reviewer"
+    if any(k in role_low for k in ("evidence miner", "literature miner", "thesis spec")):
+        return "public-health-reviewer"
+    if any(k in role_low for k in ("word qa", "citation", "verifier")) and t == "teamwork_test_writer":
+        return "lab-administrator"
     if any(
         k in haystack
-        for k in ("docx", "word", "ooxml", "report", "manuscript", "prose", "editor", "vancouver", "citation")
+        for k in ("discussion writer", "synthesis writer", "chapter writer", "docx", "word", "ooxml", "report", "manuscript", "prose", "editor", "vancouver", "citation")
     ):
         return "academic-editor"
     if any(
@@ -383,6 +386,14 @@ def _resolve_desk(type_name: str, role: str = "", prompt: str = "") -> str:
         return "qualitative-researcher"
     if any(k in haystack for k in ("prisma", "systematic review", "pubmed", "screening", "meta-analysis", "public health", "epidemiol", "imd", "inequalit", "violence")):
         return "public-health-reviewer"
+
+    # Generic teamwork_* defaults when no domain role keywords matched
+    if t in ("teamwork_interviewer", "teamwork_spec_miner"):
+        return "lab-administrator"
+    if t in ("teamwork_spec_reviewer", "teamwork_reviewer", "teamwork_challenger"):
+        return "peer-reviewer"
+    if t in ("teamwork_test_writer",):
+        return "quantitative-statistician"
     if any(k in haystack for k in ("review", "audit", "challenge", "critique")):
         return "peer-reviewer"
     if any(k in haystack for k in ("spec", "admin", "schedule", "ethics", "gdpr")):
@@ -659,15 +670,14 @@ class LabStateEngine:
         if not transcript_path:
             return {"subagents": {}, "replies": [], "title": ""}
         p = Path(transcript_path)
-        if not p.exists() or not p.is_file():
-            return {"subagents": {}, "replies": [], "title": ""}
-
         try:
+            if not p.exists() or not p.is_file():
+                return {"subagents": {}, "replies": [], "title": ""}
             st = p.stat()
             cached = self._transcript_cache.get(transcript_path)
             if cached and cached[0] == st.st_mtime and cached[1] == st.st_size:
                 return cached[2]
-        except Exception:
+        except OSError:
             return {"subagents": {}, "replies": [], "title": ""}
 
         subagents: Dict[str, Dict[str, Any]] = {}

@@ -56,9 +56,22 @@ PRESETS: Dict[str, Dict[str, int | str]] = {
         "margin_tb": 1440,   # 2.54 cm (1 inch)
         "margin_lr": 1440,   # 2.54 cm (1 inch)
     },
+    "thesis": {
+        "font": "Calibri",
+        "body_hp": 23,       # 11.5 pt
+        "table_hp": 19,      # 9.5 pt
+        "h1_hp": 32,         # 16 pt (Chapter heading)
+        "h2_hp": 26,         # 13 pt (Section heading)
+        "h3_hp": 23,         # 11.5 pt (Subsection heading)
+        "line_spacing": 360, # 1.5x UK PhD thesis spacing
+        "para_after": 120,
+        "margin_tb": 1440,   # 2.54 cm top/bottom
+        "margin_left": 2268, # 4.00 cm UK PhD binding left margin
+        "margin_right": 1440,# 2.54 cm right margin
+    },
 }
 
-INLINE_TOKEN_RE = re.compile(r"(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)")
+INLINE_TOKEN_RE = re.compile(r"(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`|\^\[?[0-9,\-–\s]+\]?\^)")
 
 
 def _xml_text(text: str) -> str:
@@ -80,6 +93,7 @@ def _render_inline_runs(
             continue
         bold = base_bold
         italic = base_italic
+        superscript = False
         use_font = font
         run_color = color
         val = part
@@ -93,6 +107,9 @@ def _render_inline_runs(
             use_font = "Courier New"
             run_color = SUB_NAVY
             val = part[1:-1]
+        elif part.startswith("^") and part.endswith("^") and len(part) > 2:
+            superscript = True
+            val = part[1:-1]
 
         rpr = [
             f'<w:rFonts w:ascii="{use_font}" w:hAnsi="{use_font}" w:cs="{use_font}"/>',
@@ -104,6 +121,8 @@ def _render_inline_runs(
             rpr.append("<w:b/>")
         if italic:
             rpr.append("<w:i/>")
+        if superscript:
+            rpr.append('<w:vertAlign w:val="superscript"/>')
         out.append(
             f'<w:r><w:rPr>{"".join(rpr)}</w:rPr><w:t xml:space="preserve">{_xml_text(val)}</w:t></w:r>'
         )
@@ -415,9 +434,9 @@ def parse_markdown_to_blocks(
             i += 1
 
         para_text = " ".join(p_lines)
-        # Detect table/figure captions or table footnotes cleanly
-        is_caption = bool(re.match(r"^\*?(Table|Figure)\s+\d+[\.:]", para_text))
-        is_note = bool(re.match(r"^\*?(Note|Abbreviations|Source)[\.:]", para_text))
+        # Detect table/figure/box captions (including chapter-numbered Table 7.1 / Figure 7.2) or footnotes cleanly
+        is_caption = bool(re.match(r"^\*{0,2}(Table|Figure|Box)\s+\d+(?:\.\d+)?[\.:]", para_text))
+        is_note = bool(re.match(r"^\*{0,2}(Note|Abbreviations|Source)[\.:]", para_text))
         if is_caption:
             blocks.append(
                 _make_paragraph(
@@ -460,8 +479,9 @@ def build_docx(
     page_w = 11906  # ISO A4 width (twips)
     page_h = 16838  # ISO A4 height (twips)
     m_tb = int(cfg["margin_tb"])
-    m_lr = int(cfg["margin_lr"])
-    content_w = page_w - 2 * m_lr
+    m_left = int(cfg.get("margin_left", cfg.get("margin_lr", 1440)))
+    m_right = int(cfg.get("margin_right", cfg.get("margin_lr", 1440)))
+    content_w = page_w - m_left - m_right
     font = str(cfg["font"])
 
     body_xml, emdash_count = parse_markdown_to_blocks(md_text, cfg, content_w, subtitle=subtitle)
@@ -475,7 +495,7 @@ def build_docx(
         "<w:sectPr>"
         '<w:footerReference w:type="default" r:id="rId2"/>'
         f'<w:pgSz w:w="{page_w}" w:h="{page_h}"/>'
-        f'<w:pgMar w:top="{m_tb}" w:right="{m_lr}" w:bottom="{m_tb}" w:left="{m_lr}" w:header="450" w:footer="450" w:gutter="0"/>'
+        f'<w:pgMar w:top="{m_tb}" w:right="{m_right}" w:bottom="{m_tb}" w:left="{m_left}" w:header="450" w:footer="450" w:gutter="0"/>'
         "</w:sectPr>"
         "</w:body></w:document>"
     )
@@ -568,11 +588,12 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Convert Markdown to academic Word (.docx) using Brummie Researcher Lab house style.")
     parser.add_argument("input_md", help="Path to source Markdown file.")
     parser.add_argument("output_docx", help="Path to destination .docx file.")
-    parser.add_argument("--preset", choices=("brief", "manuscript"), default="brief", help="Layout preset (default: brief).")
+    parser.add_argument("--preset", choices=("brief", "manuscript", "thesis"), default="brief", help="Layout preset: brief, manuscript, or thesis (UK PhD 4cm left binding margin, 1.5x spacing).")
     parser.add_argument("--subtitle", default=None, help="Optional italic masthead subtitle line below Heading 1.")
     parser.add_argument("--footer-left", default="Brummie Researcher Lab", help="Left-aligned footer text.")
     parser.add_argument("--check-no-emdash", action="store_true", help="Exit non-zero if em-dashes are found in input.")
     parser.add_argument("--preflight", action="store_true", help="Run full pre-flight quality gate (word count, page budget, UK English, citations, PII) before export.")
+    parser.add_argument("--check-vancouver", action="store_true", help="Run sequential Vancouver numbering & References completeness check during --preflight.")
     parser.add_argument("--max-words", type=int, default=None, help="Maximum allowed body word count (used with --preflight).")
     parser.add_argument("--target-pages", type=float, default=None, help="Target printed A4 page count (used with --preflight).")
     parser.add_argument("--us-english", action="store_true", help="Allow US English spelling during --preflight.")
@@ -595,6 +616,7 @@ def main() -> None:
             forbidden=forbidden,
             preset=args.preset,
             target_pages=args.target_pages,
+            check_vancouver=args.check_vancouver,
         )
         print(
             f"Pre-flight: body_words={res['body_words']}, est_pages={res['estimated_pages']:.1f}, "

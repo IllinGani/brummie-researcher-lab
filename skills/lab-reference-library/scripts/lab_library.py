@@ -1000,18 +1000,74 @@ def cmd_import_mendeley(lib: LabLibrary, args: argparse.Namespace) -> int:
     return 0
 
 
+def _score_entry_against_tokens(e: Dict[str, Any], tokens: List[str]) -> Tuple[int, float]:
+    title_toks = re.findall(r"[a-z0-9]+", str(e.get("title") or "").lower())
+    tag_toks = re.findall(
+        r"[a-z0-9]+",
+        " ".join((e.get("tags") or []) + (e.get("projects") or [])).lower(),
+    )
+    auth_toks = re.findall(
+        r"[a-z0-9]+",
+        f"{e.get('citekey') or ''} {' '.join(e.get('authors') or [])}".lower(),
+    )
+    note_toks = re.findall(r"[a-z0-9]+", str(e.get("notes") or "").lower())
+    meta_toks = re.findall(
+        r"[a-z0-9]+",
+        f"{e.get('journal') or ''} {e.get('year') or ''} {e.get('doi') or ''} {e.get('pmid') or ''}".lower(),
+    )
+
+    def _has_prefix(field_toks: List[str], qt: str) -> bool:
+        stem = qt[:5] if len(qt) >= 6 else qt
+        return any(ft.startswith(stem) or qt in ft for ft in field_toks)
+
+    matched_toks = 0
+    score = 0.0
+    for qt in tokens:
+        hit_any = False
+        if _has_prefix(title_toks, qt):
+            score += 4.0
+            hit_any = True
+        if _has_prefix(tag_toks, qt):
+            score += 3.5
+            hit_any = True
+        if _has_prefix(auth_toks, qt):
+            score += 3.0
+            hit_any = True
+        if _has_prefix(note_toks, qt):
+            score += 2.0
+            hit_any = True
+        if _has_prefix(meta_toks, qt):
+            score += 1.5
+            hit_any = True
+        if hit_any:
+            matched_toks += 1
+
+    if matched_toks > 0:
+        if e.get("verified"):
+            score += 1.0
+        if e.get("pdf_path"):
+            score += 0.5
+    return matched_toks, score
+
+
+def _format_compact(e: Dict[str, Any]) -> str:
+    badge = "VERIFIED" if e.get("verified") else "CHECK"
+    authors = e.get("authors") or []
+    first = _split_author_name(authors[0])[0] if authors else "Anon"
+    et_al = " et al." if len(authors) > 1 else ""
+    yr = e.get("year") or "n.d."
+    doi = e.get("doi") or "-"
+    title = _clean_text(e.get("title") or "")[:90]
+    return f"{e.get('citekey', '')} | {badge} | {first}{et_al} ({yr}) | {doi} | {title}"
+
+
 def cmd_search(lib: LabLibrary, args: argparse.Namespace) -> int:
     data = lib.load()
     entries = data.get("entries") or []
-    q = (args.query or "").strip().lower()
     tag_f = _normalize_tag(args.tag or "")
     proj_f = _normalize_tag(args.project or "")
-    q_tokens = [
-        tok for tok in re.findall(r"[a-z0-9]+", q)
-        if tok not in STOPWORDS and len(tok) >= 2
-    ]
 
-    scored: List[Tuple[int, float, str, Dict[str, Any]]] = []
+    filtered_pool: List[Dict[str, Any]] = []
     for e in entries:
         if args.verified_only and not e.get("verified"):
             continue
@@ -1019,63 +1075,96 @@ def cmd_search(lib: LabLibrary, args: argparse.Namespace) -> int:
             continue
         if proj_f and proj_f not in (e.get("projects") or []) and proj_f not in (e.get("tags") or []):
             continue
+        filtered_pool.append(e)
 
+    # Batch multi-item lookup (--batch "citekey1,10.1186/...,Levell 2026")
+    batch_raw = (getattr(args, "batch", "") or "").strip()
+    if batch_raw:
+        queries = [p.strip() for p in re.split(r"[,;\n]+", batch_raw) if p.strip()]
+        by_key = {(e.get("citekey") or "").lower(): e for e in filtered_pool}
+        by_doi = {_normalize_doi(e.get("doi") or "").lower(): e for e in filtered_pool if e.get("doi")}
+        by_pmid = {_clean_text(e.get("pmid") or ""): e for e in filtered_pool if e.get("pmid")}
+
+        batch_out: Dict[str, List[Dict[str, Any]]] = {}
+        for item in queries:
+            low = item.lower().lstrip("@")
+            norm_d = _normalize_doi(item).lower()
+            clean_p = re.sub(r"[^0-9]", "", item)
+            if low in by_key:
+                batch_out[item] = [by_key[low]]
+                continue
+            if norm_d and norm_d in by_doi:
+                batch_out[item] = [by_doi[norm_d]]
+                continue
+            if len(clean_p) >= 6 and clean_p in by_pmid:
+                batch_out[item] = [by_pmid[clean_p]]
+                continue
+            toks = [t for t in re.findall(r"[a-z0-9]+", low) if t not in STOPWORDS and len(t) >= 2]
+            hits: List[Tuple[int, float, str, Dict[str, Any]]] = []
+            for e in filtered_pool:
+                mc, sc = _score_entry_against_tokens(e, toks)
+                if mc > 0:
+                    hits.append((mc, sc, str(e.get("year") or "0000"), e))
+            if toks and any(h[0] == len(toks) for h in hits):
+                hits = [h for h in hits if h[0] == len(toks)]
+            hits.sort(key=lambda r: (r[0], r[1], r[2]), reverse=True)
+            batch_out[item] = [h[3] for h in hits[:3]]
+
+        if args.format == "json":
+            print(json.dumps(batch_out, indent=2, ensure_ascii=False))
+            return 0
+        for q_item, q_hits in batch_out.items():
+            if not q_hits:
+                print(f"[MISS] {q_item}")
+            else:
+                for e in q_hits:
+                    if args.format == "vancouver":
+                        print(f"[HIT: {q_item}] {format_vancouver(e)}")
+                    elif args.format == "compact":
+                        print(f"[HIT: {q_item}] {_format_compact(e)}")
+                    else:
+                        print(f"[HIT: {q_item}] [{e['citekey']}] {format_vancouver(e)}")
+        return 0
+
+    any_raw = (getattr(args, "any_terms", "") or "").strip()
+    q = (args.query or "").strip().lower()
+    q_tokens = [
+        tok for tok in re.findall(r"[a-z0-9]+", q)
+        if tok not in STOPWORDS and len(tok) >= 2
+    ]
+    any_clauses: List[List[str]] = []
+    if any_raw:
+        for clause in re.split(r"[,|;]+", any_raw):
+            ctoks = [t for t in re.findall(r"[a-z0-9]+", clause.lower()) if t not in STOPWORDS and len(t) >= 2]
+            if ctoks:
+                any_clauses.append(ctoks)
+
+    scored: List[Tuple[int, float, str, Dict[str, Any]]] = []
+    for e in filtered_pool:
         year_str = str(e.get("year") or "0000")
+        if any_clauses:
+            clause_hits = 0
+            best_score = 0.0
+            for ctoks in any_clauses:
+                mc, sc = _score_entry_against_tokens(e, ctoks)
+                if mc == len(ctoks):
+                    clause_hits += 1
+                    best_score += sc
+            if clause_hits > 0:
+                scored.append((clause_hits, best_score, year_str, e))
+            continue
+
         if not q_tokens:
             bonus = (1.0 if e.get("verified") else 0.0) + (0.5 if e.get("pdf_path") else 0.0)
             scored.append((1, bonus, year_str, e))
             continue
 
-        title_toks = re.findall(r"[a-z0-9]+", str(e.get("title") or "").lower())
-        tag_toks = re.findall(
-            r"[a-z0-9]+",
-            " ".join((e.get("tags") or []) + (e.get("projects") or [])).lower(),
-        )
-        auth_toks = re.findall(
-            r"[a-z0-9]+",
-            f"{e.get('citekey') or ''} {' '.join(e.get('authors') or [])}".lower(),
-        )
-        note_toks = re.findall(r"[a-z0-9]+", str(e.get("notes") or "").lower())
-        meta_toks = re.findall(
-            r"[a-z0-9]+",
-            f"{e.get('journal') or ''} {e.get('year') or ''} {e.get('doi') or ''}".lower(),
-        )
-
-        def _has_prefix(field_toks: List[str], qt: str) -> bool:
-            stem = qt[:5] if len(qt) >= 6 else qt
-            return any(ft.startswith(stem) or qt in ft for ft in field_toks)
-
-        matched_toks = 0
-        score = 0.0
-        for qt in q_tokens:
-            hit_any = False
-            if _has_prefix(title_toks, qt):
-                score += 4.0
-                hit_any = True
-            if _has_prefix(tag_toks, qt):
-                score += 3.5
-                hit_any = True
-            if _has_prefix(auth_toks, qt):
-                score += 3.0
-                hit_any = True
-            if _has_prefix(note_toks, qt):
-                score += 2.0
-                hit_any = True
-            if _has_prefix(meta_toks, qt):
-                score += 1.5
-                hit_any = True
-            if hit_any:
-                matched_toks += 1
-
+        matched_toks, score = _score_entry_against_tokens(e, q_tokens)
         if matched_toks > 0:
-            if e.get("verified"):
-                score += 1.0
-            if e.get("pdf_path"):
-                score += 0.5
             scored.append((matched_toks, score, year_str, e))
 
-    # Prefer full query-token coverage when available; otherwise return best partial matches
-    if q_tokens and any(cov == len(q_tokens) for cov, _, _, _ in scored):
+    # Prefer full query-token coverage for single AND queries (--query)
+    if not any_clauses and q_tokens and any(cov == len(q_tokens) for cov, _, _, _ in scored):
         scored = [row for row in scored if row[0] == len(q_tokens)]
 
     scored.sort(key=lambda r: (r[0], r[1], r[2], str(r[3].get("citekey") or "")), reverse=True)
@@ -1095,6 +1184,8 @@ def cmd_search(lib: LabLibrary, args: argparse.Namespace) -> int:
             print(format_apa(e))
         elif args.format == "harvard":
             print(format_harvard(e))
+        elif args.format == "compact":
+            print(_format_compact(e))
         else:
             badge = "VERIFIED" if e.get("verified") else "CHECK"
             tags = ", ".join((e.get("projects") or []) + (e.get("tags") or []))
@@ -1218,10 +1309,81 @@ def cmd_audit(lib: LabLibrary, args: argparse.Namespace) -> int:
         else:
             unmatched.append(f"{sn} ({yr})")
 
+    # Also parse numbered Vancouver reference list entries and check year/vol/issue/pages against library.json
+    ref_split = re.split(r"(?im)^#{1,3}\s+(?:references|bibliography)\b", text, maxsplit=1)
+    vanc_entries: List[Tuple[int, str]] = []
+    if len(ref_split) > 1:
+        for line in ref_split[1].splitlines():
+            rm = re.match(r"^\s*(\d{1,3})\.\s+(.+)$", line.strip())
+            if rm:
+                vanc_entries.append((int(rm.group(1)), rm.group(2).strip()))
+
+    by_title_norm = {_normalize_title(e.get("title") or "")[:48]: e for e in entries if e.get("title") and len(_normalize_title(e.get("title") or "")) >= 20}
+    vanc_matched = 0
+    vanc_unmatched: List[str] = []
+    vanc_mismatches: List[str] = []
+
+    for rnum, rline in vanc_entries:
+        hit: Optional[Dict[str, Any]] = None
+        dm = re.search(r"\b(10\.\d{4,9}/[^\s\"<>]+)", rline)
+        if dm:
+            hit = by_doi.get(_normalize_doi(dm.group(1)).lower())
+        if hit is None:
+            norm_line = _normalize_title(rline)
+            for tkey, cand in by_title_norm.items():
+                if tkey and tkey in norm_line:
+                    hit = cand
+                    break
+        if hit is None:
+            # Fallback: first author surname + 4-digit year in Vancouver line
+            ym = re.search(r"\b((?:19|20)\d{2})\b", rline)
+            sm = re.match(r"^([A-Za-z\-]+)\s+[A-Z]{1,4}\b", rline)
+            if ym and sm:
+                hit = surname_year.get((sm.group(1).lower(), ym.group(1)))
+
+        if hit is None:
+            vanc_unmatched.append(f"Ref [{rnum}]: {rline[:75]}")
+            continue
+
+        vanc_matched += 1
+        if not hit.get("verified"):
+            unverified_hits.append(f"Ref [{rnum}] (@{hit['citekey']} unverified)")
+
+        # Check year & vol(issue):pages metadata consistency against verified library record
+        lib_year = str(hit.get("year") or "").strip()
+        ym = re.search(r"\b((?:19|20)\d{2})\b", rline)
+        if lib_year and ym and ym.group(1) != lib_year:
+            vanc_mismatches.append(f"Ref [{rnum}] (@{hit['citekey']}): year '{ym.group(1)}' != library '{lib_year}'")
+        vm = re.search(r";(\d+)(?:\(([^)]+)\))?(?::([A-Za-z0-9\-–]+))?", rline)
+        if vm:
+            d_vol, d_iss, d_pg = vm.group(1) or "", vm.group(2) or "", (vm.group(3) or "").replace("–", "-")
+            l_vol = str(hit.get("volume") or "").strip()
+            l_iss = str(hit.get("issue") or "").strip()
+            l_pg = str(hit.get("pages") or "").strip().replace("–", "-")
+            if l_vol and d_vol and d_vol != l_vol:
+                vanc_mismatches.append(f"Ref [{rnum}] (@{hit['citekey']}): volume '{d_vol}' != library '{l_vol}'")
+            if l_iss and d_iss and d_iss != l_iss:
+                vanc_mismatches.append(f"Ref [{rnum}] (@{hit['citekey']}): issue '{d_iss}' != library '{l_iss}'")
+            if l_pg and d_pg and d_pg != l_pg:
+                vanc_mismatches.append(f"Ref [{rnum}] (@{hit['citekey']}): pages '{d_pg}' != library '{l_pg}'")
+
     print(f"Citation audit for {draft.name}:")
     print(f"  Matched in library:       {matched}")
     print(f"  Unverified library hits:  {len(unverified_hits)}")
     print(f"  Not yet in library:       {len(unmatched)}")
+    if vanc_entries:
+        print(
+            f"  Vancouver refs parsed:    {len(vanc_entries)} "
+            f"({vanc_matched} library-matched, {len(vanc_mismatches)} metadata mismatch(es))"
+        )
+    if vanc_mismatches:
+        print("  Vancouver metadata mismatches against library.json:")
+        for item in vanc_mismatches[:20]:
+            print(f"    - {item}")
+    if vanc_unmatched:
+        print("  Vancouver refs not matched in library:")
+        for item in vanc_unmatched[:20]:
+            print(f"    - {item}")
     if unverified_hits:
         print("  Needs verification:")
         for item in unverified_hits[:20]:
@@ -1230,7 +1392,7 @@ def cmd_audit(lib: LabLibrary, args: argparse.Namespace) -> int:
         print("  Missing from library (ask Lab Administrator to verify & add):")
         for item in unmatched[:25]:
             print(f"    - {item}")
-    return 0
+    return 2 if (args.strict and (vanc_mismatches or unverified_hits)) else 0
 
 
 def cmd_ingest(lib: LabLibrary, args: argparse.Namespace) -> int:
@@ -1422,13 +1584,15 @@ def build_parser() -> argparse.ArgumentParser:
     p_imp.add_argument("--verify", action="store_true", help="Verify imported DOIs online via CrossRef/OpenAlex")
     p_imp.add_argument("--added-by", default="lab-administrator")
 
-    p_s = sub.add_parser("search", help="Search the shared reference library")
+    p_s = sub.add_parser("search", help="Search the shared reference library (supports AND --query, OR --any, and --batch lookup)")
     p_s.add_argument("--query", "-q", default="")
+    p_s.add_argument("--any", dest="any_terms", default="", help="Comma- or pipe-separated OR terms (e.g. 'Redthread,Navigator,Glasgow,COVID')")
+    p_s.add_argument("--batch", default="", help="Comma-separated batch lookup of citekeys, DOIs, PMIDs, or 'Author Year' queries")
     p_s.add_argument("--tag", default="")
     p_s.add_argument("--project", default="")
     p_s.add_argument("--verified-only", action="store_true")
     p_s.add_argument("--limit", type=int, default=20)
-    p_s.add_argument("--format", choices=["summary", "json", "vancouver", "apa", "harvard"], default="summary")
+    p_s.add_argument("--format", choices=["summary", "compact", "json", "vancouver", "apa", "harvard"], default="summary")
 
     p_c = sub.add_parser("cite", help="Format specific citekeys in Vancouver, APA 7th, or Harvard style")
     p_c.add_argument("citekeys", nargs="+")
@@ -1437,8 +1601,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_v = sub.add_parser("verify", help="Verify unverified library entries against CrossRef/OpenAlex/PubMed")
     p_v.add_argument("--force", action="store_true")
 
-    p_a = sub.add_parser("audit", help="Audit citations in a .md, .txt, or .docx draft against the library")
+    p_a = sub.add_parser("audit", help="Audit citations & Vancouver reference lists in a .md, .txt, or .docx draft against the library")
     p_a.add_argument("draft", help="Path to draft manuscript or brief")
+    p_a.add_argument("--strict", action="store_true", help="Exit 2 if Vancouver metadata mismatches or unverified hits are found")
 
     p_ing = sub.add_parser("ingest", help="Batch-ingest verified DOIs/PMIDs from a text file (one per line, optional '| note')")
     p_ing.add_argument("file", help="Path to text file listing DOIs or PMIDs")
